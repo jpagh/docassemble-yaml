@@ -1,11 +1,13 @@
 # docassemble-yaml
 
 Monorepo for the docassemble-lsp language server, its VS Code extension, and
-optional support for the Fresh and Kakoune terminal editors.
+optional support for the Zed, Fresh, and Kakoune editors.
 
 - **`lsp/`** — Python language server (CalVer versioned; published to PyPI as
   `docassemble-lsp`)
 - **`vscode/`** — VS Code extension (same version as lsp/)
+- **`zed/`** — Zed editor extension (Tree-sitter highlighting + `docassemble-lsp`
+  wiring); see [`zed/README.md`](zed/README.md) for installation and setup
 - **`fresh/`** — Fresh language pack (syntax highlighting + LSP wiring); see
   [`docs/FRESH.md`](docs/FRESH.md) for the investigation and setup
 - **`kakoune/`** — Docassemble filetype, giallo.kak highlighting and optional LSP workflows;
@@ -23,7 +25,8 @@ uv tool install docassemble-lsp
 ```
 
 Editor setup is covered in [`lsp/README.md`](lsp/README.md),
-[`vscode/README.md`](vscode/README.md), [`fresh/README.md`](fresh/README.md), and
+[`vscode/README.md`](vscode/README.md), [`zed/README.md`](zed/README.md),
+[`fresh/README.md`](fresh/README.md), and
 [`kakoune/README.md`](kakoune/README.md).
 
 ## Required tools

@@ -11,7 +11,8 @@ monorepo_root = true
         "kakoune",
         "lsp",
         "vscode",
-        "tools/scope-parity"
+        "zed",
+        "tools/scope-parity",
     ]
 
 [tasks."format:toml"]
@@ -35,6 +36,7 @@ monorepo_root = true
         "//fresh:check",
         "//grammars:check",
         "//kakoune:check",
+        "//zed:check",
         "//tools/scope-parity:check",
     ]
 
@@ -46,6 +48,7 @@ monorepo_root = true
         "//vscode:gate",
         "//fresh:check",
         "//grammars:check",
+        "//zed:check",
         "//tools/scope-parity:gate",
     ]
 

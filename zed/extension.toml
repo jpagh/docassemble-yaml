@@ -1,0 +1,27 @@
+id             = "docassemble"
+name           = "Docassemble"
+version        = "0.1.0"
+schema_version = 1
+authors        = ["Jack Adamson"]
+description    = "Docassemble YAML syntax highlighting (embedded Python, JavaScript, Mako, and Jinja) and docassemble-lsp support."
+repository     = "https://github.com/jpagh/docassemble-yaml"
+
+[grammars.yaml]
+    repository = "https://github.com/zed-industries/tree-sitter-yaml"
+    rev        = "baff0b51c64ef6a1fb1f8390f3ad6015b83ec13a"
+
+[grammars.mako]
+    repository = "https://github.com/sbaldasty/tree-sitter-mako"
+    rev        = "cff49671cc8c1d72030b82d7859ae0994925a090"
+
+[grammars.jinja]
+    repository = "https://github.com/cathaysia/tree-sitter-jinja"
+    rev        = "d268e94390e97fb5f859bd6d822155ba0d8fb0d1"
+    path       = "tree-sitter-jinja"
+
+[language_servers.docassemble-lsp]
+    name      = "docassemble-lsp"
+    languages = ["Docassemble"]
+
+    [language_servers.docassemble-lsp.language_ids]
+        Docassemble = "docassemble"

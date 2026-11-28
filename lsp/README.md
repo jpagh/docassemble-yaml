@@ -105,6 +105,10 @@ If autocomplete isn't showing classes or custom datatypes you expect:
 
 The LSP uses a flat "over-offer" model: it indexes every Python module in your package and makes all classes available in completions, regardless of which YAML file declares the ``modules:`` directive. Docassemble catches any out-of-scope classes at runtime.
 
+### Zed
+
+The [`zed/`](https://github.com/jpagh/docassemble-yaml/tree/main/zed) extension adds Tree-sitter syntax highlighting (YAML with embedded Python, JavaScript, Mako, and Jinja) and `docassemble-lsp` wiring for the [Zed](https://zed.dev) editor. It launches this server as `docassemble-lsp lsp` (configurable via `lsp.docassemble-lsp.binary`); see [`zed/README.md`](https://github.com/jpagh/docassemble-yaml/blob/main/zed/README.md) for installation and `file_types` configuration.
+
 ### Fresh
 
 The [`fresh/`](https://github.com/jpagh/docassemble-yaml/tree/main/fresh) bundle adds Docassemble syntax highlighting, interview detection, and LSP wiring for the [Fresh](https://github.com/sinelaw/fresh) terminal editor. It launches this server as `docassemble-lsp lsp`; see [`fresh/README.md`](https://github.com/jpagh/docassemble-yaml/blob/main/fresh/README.md) for installation and configuration.

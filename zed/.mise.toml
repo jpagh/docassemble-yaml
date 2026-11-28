@@ -1,0 +1,21 @@
+[tools]
+    "pipx:ruff" = "latest"
+    uv          = "latest"
+
+[tasks."format:check"]
+    description = "Check Zed validation script and TOML formatting"
+    depends     = ["//:format:toml:check"]
+    run         = "ruff format --check scripts"
+
+[tasks.lint]
+    description = "Lint Zed validation scripts and TOML"
+    depends     = ["//:lint:toml"]
+    run         = "ruff check scripts"
+
+[tasks.test]
+    description = "Validate Zed extension manifest, tree-sitter queries, shared detection cases, and Rust/Wasm build"
+    run         = "uv run --no-project --with 'tree-sitter<0.26' --with tree-sitter-yaml python scripts/check_extension.py"
+
+[tasks.check]
+    description = "Validate the Zed extension"
+    depends     = ["format:check", "lint", "test"]

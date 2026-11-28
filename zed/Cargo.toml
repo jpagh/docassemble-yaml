@@ -1,0 +1,17 @@
+[package]
+    name    = "zed-docassemble"
+    version = "0.1.0"
+    edition = "2021"
+    license = "MIT"
+    publish = false
+
+[lib]
+    crate-type = ["cdylib"]
+
+[dependencies]
+    zed_extension_api = "0.7.0"
+
+[dev-dependencies]
+    globset    = "0.4"
+    serde      = { version = "1", features = ["derive"] }
+    serde_json = "1"
