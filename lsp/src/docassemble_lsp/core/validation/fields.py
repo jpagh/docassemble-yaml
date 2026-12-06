@@ -19,6 +19,7 @@ from typing import Any
 import esprima  # type: ignore[import-untyped]
 from mako.exceptions import (  # type: ignore[import-untyped]
     CompileException,
+    MakoException,
     SyntaxException,
 )
 from mako.template import Template as MakoTemplate  # type: ignore[import-untyped]
@@ -38,6 +39,7 @@ from docassemble_lsp.core.field_validators import (
     FieldDatatypeValidator,
     _validator_error,
 )
+from docassemble_lsp.core.jinja import is_placeholder_identifier
 from docassemble_lsp.core.line_helpers import (
     _is_internal_metadata_key,
     _lc_key_line,
@@ -255,7 +257,22 @@ def _invalid_field_variable_name(varname: Any) -> bool:
         tree = _safe_ast_parse(varname)
     except SyntaxError:
         return True
-    return any(isinstance(node, _ILLEGAL_VARIABLE_AST_NODES) for node in ast.walk(tree))
+    for node in ast.walk(tree):
+        if isinstance(node, _ILLEGAL_VARIABLE_AST_NODES):
+            return True
+        if (
+            isinstance(node, ast.Name)
+            and node.id.startswith("__")
+            and not is_placeholder_identifier(node.id)
+        ):
+            return True
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr.startswith("__")
+            and not is_placeholder_identifier(node.attr)
+        ):
+            return True
+    return False
 
 
 def _contains_mako_syntax(text: str) -> bool:
@@ -312,6 +329,24 @@ class MakoText:
                     error=str(ex),
                 )
             ]
+        except MakoException as ex:
+            self.errors = [
+                _validator_error(
+                    MessageCode.MAKO_COMPILE_ERROR,
+                    getattr(ex, "lineno", None) or 1,
+                    error=str(ex),
+                )
+            ]
+        except SyntaxError as ex:
+            # Mako's codegen SyntaxError.lineno points into generated Python,
+            # not the template source, so clamp the line to 1.
+            self.errors = [
+                _validator_error(
+                    MessageCode.MAKO_SYNTAX_ERROR,
+                    1,
+                    error=str(ex),
+                )
+            ]
 
 
 class MakoMarkdownText(MakoText):
@@ -321,6 +356,22 @@ class MakoMarkdownText(MakoText):
         super().__init__(x)
         if isinstance(x, str):
             self.errors.extend(_scan_bracket_markup_errors(x))
+
+
+class CoercedMakoMarkdownText:
+    """Validator for Docassemble ``TextObject(str(x))`` Markdown fields (e.g. ``submit``).
+
+    Docassemble coerces non-string scalars with ``str()`` and compiles Mako
+    when the text matches ``match_mako`` (``_contains_mako_syntax``) or when
+    ``usedefs`` prepends Mako ``<%def>`` definitions (``force_mako=True``).
+    """
+
+    def __init__(self, x: Any, *, force_mako: bool = False):
+        self.errors: list[ValidatorError] = []
+        text = str(x)
+        if force_mako or _contains_mako_syntax(text):
+            self.errors.extend(MakoText(text).errors)
+        self.errors.extend(_scan_bracket_markup_errors(text))
 
 
 class PythonText:
@@ -445,6 +496,26 @@ class ValidationCode(PythonText):
 # ---------------------------------------------------------------------------
 
 
+class DADefName:
+    """Validator for top-level ``def`` names (string keys for ``usedefs``)."""
+
+    def __init__(self, x: Any):
+        self.errors: list[ValidatorError] = []
+        if not isinstance(x, str):
+            self.errors = [_validator_error(MessageCode.PYTHON_VAR_TYPE, value=x)]
+
+
+class DAClassName:
+    """Validator for top-level class-name directives (e.g. ``generic object``)."""
+
+    def __init__(self, x: Any):
+        self.errors: list[ValidatorError] = []
+        if not isinstance(x, str):
+            self.errors = [_validator_error(MessageCode.PYTHON_VAR_TYPE, value=x)]
+        elif " " in x and not space_in_str.search(x):
+            self.errors = [_validator_error(MessageCode.PYTHON_VAR_WHITESPACE, value=x)]
+
+
 class DAPythonVar:
     """Things that need to be defined as a docassemble var, i.e. abc or x.y['a']."""
 
@@ -454,6 +525,14 @@ class DAPythonVar:
             self.errors = [_validator_error(MessageCode.PYTHON_VAR_TYPE, value=x)]
         elif " " in x and not space_in_str.search(x):
             self.errors = [_validator_error(MessageCode.PYTHON_VAR_WHITESPACE, value=x)]
+        elif _invalid_field_variable_name(x.strip()):
+            self.errors = [
+                _validator_error(
+                    MessageCode.FIELD_TARGET_INVALID_VARIABLE,
+                    value_repr=repr(x.strip()),
+                    context="",
+                )
+            ]
 
 
 class ObjectsAttrType:
@@ -1177,6 +1256,9 @@ __all__ = [
     "_SHOW_STYLE_MODIFIERS",
     "_SIMPLE_IDENTIFIER_RE",
     "AcceptFieldValue",
+    "CoercedMakoMarkdownText",
+    "DAClassName",
+    "DADefName",
     "DAFields",
     "DAPythonVar",
     "FieldChoiceValidator",

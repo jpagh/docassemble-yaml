@@ -5179,3 +5179,231 @@ def test_yesno_shortcut_hidden_without_warnings() -> None:
     )
 
     assert _w510(diagnostics) == []
+
+
+def test_question_submit_modifier_is_accepted() -> None:
+    """Docassemble 1.10.6+ allows the `submit` screen part on a `question` block."""
+    source = (
+        "question: Confirm\nsubmit: |\n  Click Continue to finish.\nfield: confirmed\n"
+    )
+    diagnostics = analyze_text(source, path="sample.yml")
+    errors = [d for d in diagnostics if d.severity == "error"]
+    assert errors == []
+
+
+def test_question_submit_validates_mako() -> None:
+    """Malformed Mako inside top-level `submit` must produce a Mako error."""
+    source = 'question: Confirm\nsubmit: "${ 1 + }"\nfield: confirmed\n'
+    diagnostics = analyze_text(source, path="sample.yml")
+    mako_errors = [d for d in diagnostics if d.code in {"E111", "E112"}]
+    assert len(mako_errors) == 1
+    assert mako_errors[0].line == 2
+
+
+def test_question_submit_matches_textobject_coercion_and_mako_trigger() -> None:
+    """Docassemble coerces `submit` with `str()` and compiles Mako on trigger or `usedefs`."""
+    for source in (
+        "question: Confirm\nsubmit: 123\nfield: confirmed\n",
+        'question: Confirm\nsubmit: "% else:"\nfield: confirmed\n',
+    ):
+        diagnostics = analyze_text(source, path="sample.yml")
+        errors = [d for d in diagnostics if d.severity == "error"]
+        assert errors == [], f"Unexpected errors for:\n{source}\n{errors}"
+
+    # When `usedefs` references a def containing Mako syntax, Docassemble
+    # prepends those definitions so `submit` compiles as Mako even without
+    # inline trigger syntax.
+    with_mako_usedefs = (
+        "def: my_defs\n"
+        "mako: |\n"
+        "  <%def name='hi()'>hi</%def>\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs:\n"
+        "  - my_defs\n"
+        'submit: "% else:"\n'
+        "field: confirmed\n"
+    )
+    diagnostics = analyze_text(with_mako_usedefs, path="sample.yml")
+    mako_errors = [d for d in diagnostics if d.code in {"E111", "E112"}]
+    assert len(mako_errors) == 1
+    assert mako_errors[0].line == 8
+
+    # When `usedefs` references a plain-text def without Mako syntax, Docassemble
+    # treats `submit` as literal text.
+    with_plain_usedefs = (
+        "def: shared\n"
+        "mako: Plain shared text\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: shared\n"
+        'submit: "% else:"\n'
+        "field: confirmed\n"
+    )
+    diagnostics = analyze_text(with_plain_usedefs, path="sample.yml")
+    assert [d for d in diagnostics if d.severity == "error"] == []
+
+    # Last-key-wins casing for `submit` and `usedefs`.
+    overridden_submit = (
+        'question: Confirm\nsubmit: "${ 1 + }"\nSubmit: Done\nfield: confirmed\n'
+    )
+    diagnostics = analyze_text(overridden_submit, path="sample.yml")
+    assert [d for d in diagnostics if d.severity == "error"] == []
+
+    # Mako NameConflictError (e.g. `<% context = 1 %>`) must become E112 rather
+    # than crashing analyze_text.
+    name_conflict = 'question: Confirm\nsubmit: "<% context = 1 %>"\nfield: confirmed\n'
+    diagnostics = analyze_text(name_conflict, path="sample.yml")
+    assert any(d.code == "E112" for d in diagnostics)
+
+    # Malformed Mako that raises a raw Python SyntaxError in Mako codegen must
+    # become an E111 diagnostic instead of crashing analyze_text.
+    crashing = (
+        "question: Confirm\n"
+        "submit: |\n"
+        "  % if True:\n"
+        "  hi\n"
+        "  % else:\n"
+        "  % else:\n"
+        "  % endif\n"
+        "field: confirmed\n"
+    )
+    diagnostics = analyze_text(crashing, path="sample.yml")
+    assert any(d.code in {"E111", "E112"} for d in diagnostics)
+
+
+def test_attachment_flattened_checkbox_labels_validate_mako() -> None:
+    """Malformed Mako in flattened checkbox labels must produce a Mako error."""
+    for key in (
+        "flattened checkbox label",
+        "flattened checkbox unselected label",
+        "Flattened Checkbox Label",
+    ):
+        source = (
+            "question: Download\n"
+            "attachment:\n"
+            "  name: Form\n"
+            "  pdf template file: form.pdf\n"
+            f'  {key}: "${{ 1 + }}"\n'
+        )
+        diagnostics = analyze_text(source, path="sample.yml")
+        mako_errors = [d for d in diagnostics if d.code in {"E111", "E112"}]
+        assert len(mako_errors) == 1, f"Expected Mako error for {key!r}"
+        assert mako_errors[0].line == 5
+
+    # Mako NameConflictError inside a flattened checkbox label must become E112.
+    name_conflict = (
+        "question: Download\n"
+        "attachment:\n"
+        "  name: Form\n"
+        "  pdf template file: form.pdf\n"
+        '  flattened checkbox label: "<% context = 1 %>"\n'
+    )
+    diagnostics = analyze_text(name_conflict, path="sample.yml")
+    assert any(d.code == "E112" for d in diagnostics)
+
+    # Plural `attachments:` list + multiline block scalar maps to the exact line.
+    multiline_list = (
+        "question: Download\n"
+        "attachments:\n"
+        "  - name: Form\n"
+        "    pdf template file: form.pdf\n"
+        "    flattened checkbox label: |\n"
+        "      Selected\n"
+        "      ${ 1 + }\n"
+    )
+    diagnostics = analyze_text(multiline_list, path="sample.yml")
+    mako_errors = [d for d in diagnostics if d.code in {"E111", "E112"}]
+    assert len(mako_errors) == 1
+    assert mako_errors[0].line == 7
+
+    # Last casing variant wins (matching Docassemble key lowercasing).
+    last_wins = (
+        "question: Download\n"
+        "attachment:\n"
+        "  name: Form\n"
+        "  pdf template file: form.pdf\n"
+        '  flattened checkbox label: "${ 1 + }"\n'
+        '  Flattened Checkbox Label: "Selected"\n'
+    )
+    diagnostics = analyze_text(last_wins, path="sample.yml")
+    assert [d for d in diagnostics if d.code in {"E111", "E112"}] == []
+
+    # Literal text without Mako trigger syntax must not crash or error.
+    literal = (
+        "question: Download\n"
+        "attachment:\n"
+        "  name: Form\n"
+        "  pdf template file: form.pdf\n"
+        '  flattened checkbox label: "% else:"\n'
+    )
+    diagnostics = analyze_text(literal, path="sample.yml")
+    assert [d for d in diagnostics if d.severity == "error"] == []
+
+
+def test_def_and_generic_object_accept_non_target_names() -> None:
+    """`def` is a string key and `generic object` is a class-name lookup, not a field target."""
+    for name in ("shared-labels", "__shared"):
+        source = f"def: {name}\nmako: |\n  Hello\n"
+        diagnostics = analyze_text(source, path="sample.yml")
+        codes = {diagnostic.code for diagnostic in diagnostics}
+        assert "E417" not in codes, f"Unexpected E417 for def: {name!r}"
+
+    generic_source = (
+        "generic object: __Customer\nquestion: Name?\nfields:\n  - Name: x.name\n"
+    )
+    diagnostics = analyze_text(generic_source, path="sample.yml")
+    codes = {diagnostic.code for diagnostic in diagnostics}
+    assert "E417" not in codes
+
+
+def test_field_target_rejects_dunder_names_and_attributes() -> None:
+    """Docassemble 1.10.18 DetectIllegal rejects dunder variable names and attributes."""
+    for target in ("__secret", "user.__class__", "items[0].__dict__"):
+        diagnostics = analyze_text(
+            f"question: Hi\nfields:\n  - field: {target}\n    label: Bad\n",
+            path="sample.yml",
+        )
+        codes = {diagnostic.code for diagnostic in diagnostics}
+        assert "E417" in codes, f"Expected E417 for dunder target {target!r}"
+
+    for valid_single_underscore in ("_private", "user._note"):
+        diagnostics = analyze_text(
+            f"question: Hi\nfields:\n  - field: {valid_single_underscore}\n    label: Ok\n",
+            path="sample.yml",
+        )
+        codes = {diagnostic.code for diagnostic in diagnostics}
+        assert "E417" not in codes, (
+            f"Unexpected E417 for single-underscore target {valid_single_underscore!r}"
+        )
+
+
+def test_top_level_python_var_rejects_dunder_targets() -> None:
+    """Top-level `field`, `continue button field`, `yesno`, and `signature` reject dunder names via E417."""
+    for source in (
+        "question: Pick\nfield: person.__secret\nchoices:\n  - A\n  - B\n",
+        "question: Pick\ncontinue button field: __bad\nbuttons:\n  - A: a\n",
+        "question: Confirm?\nyesno: user.__class__\n",
+        "question: Sign\nsignature: user.__secret\n",
+    ):
+        diagnostics = analyze_text(source, path="sample.yml")
+        codes = {diagnostic.code for diagnostic in diagnostics}
+        assert "E417" in codes, f"Expected E417 for:\n{source}"
+
+
+def test_invalid_field_variable_name_handles_jinja_placeholders_precisely() -> None:
+    """Only generated Jinja placeholder identifiers are exempt from the dunder check."""
+    from docassemble_lsp.core.validation.fields import _invalid_field_variable_name
+
+    # Valid placeholder-derived identifiers must pass.
+    assert not _invalid_field_variable_name("__docassemble_lsp_unknown_1__")
+    assert not _invalid_field_variable_name("user.__docassemble_lsp_unknown_1__")
+    assert not _invalid_field_variable_name("__docassemble_lsp_unknown_1___suffix")
+    assert not _invalid_field_variable_name("items[__docassemble_lsp_unknown_2__].name")
+
+    # Invalid expressions or author-written dunders mixed with placeholders must still fail.
+    assert _invalid_field_variable_name("__docassemble_lsp_unknown_1__()")
+    assert _invalid_field_variable_name("__docassemble_lsp_unknown_1__.__class__")
+    assert _invalid_field_variable_name("__secret___docassemble_lsp_unknown_1__")
+    assert _invalid_field_variable_name("records['__docassemble_lsp_unknown_'] + 1")
+    assert _invalid_field_variable_name("bad name __docassemble_lsp_unknown_1__")

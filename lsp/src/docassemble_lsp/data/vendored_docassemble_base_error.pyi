@@ -2,11 +2,17 @@ from typing import Any
 
 """Generated fallback stub for docassemble.base.error."""
 
+ast: Any
+
 re: Any
+
+docassemble: Any
 
 valid_variable_match: Any
 
 match_brackets_or_dot: Any
+
+def illegal_variable_name(var: Any) -> Any: ...
 
 class DAIndexError(IndexError): ...
 class DAAttributeError(AttributeError): ...

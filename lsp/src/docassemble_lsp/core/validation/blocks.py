@@ -36,6 +36,9 @@ from docassemble_lsp.core.validation.fields import (
     _HIDE_STYLE_MODIFIERS,
     _IDENTIFIER_RE,
     _JS_VAL_RE,
+    CoercedMakoMarkdownText,
+    DAClassName,
+    DADefName,
     DAFields,
     DAPythonVar,
     MakoMarkdownText,
@@ -270,6 +273,9 @@ big_dict: dict[str, dict[str, Any]] = {
     "subquestion": {
         "type": MakoMarkdownText,
     },
+    "submit": {
+        "type": CoercedMakoMarkdownText,
+    },
     "mandatory": {"type": PythonBool},
     "code": {"type": PythonText},
     "objects": {
@@ -316,7 +322,7 @@ big_dict: dict[str, dict[str, Any]] = {
     "sections": {},
     "interview help": {},
     "def": {
-        "type": DAPythonVar,
+        "type": DADefName,
     },
     "mako": {
         "type": MakoText,
@@ -336,7 +342,7 @@ big_dict: dict[str, dict[str, Any]] = {
     "initial": {},
     "event": {"type": EventDirective},
     "comment": {"type": YAMLStr},
-    "generic object": {"type": DAPythonVar},
+    "generic object": {"type": DAClassName},
     "variable name": {"type": YAMLStr},
     "data from code": {},
     "back button label": {},
@@ -348,6 +354,7 @@ big_dict: dict[str, dict[str, Any]] = {
     "noyes": {"type": DAPythonVar},
     "yesnomaybe": {"type": DAPythonVar},
     "noyesmaybe": {"type": DAPythonVar},
+    "signature": {"type": DAPythonVar},
     "reset": {},
     "on change": {"type": OnChangeDirective},
     "require": {"type": RequireDirective},
@@ -608,6 +615,7 @@ all_dict_keys = (
     "pre",
     "post",
     "right",
+    "submit",
     "check in",
     "yesno",
     "noyes",
@@ -812,6 +820,8 @@ def _relative_top_level_error_line(
     if lower_key == "if":
         return key_line if err_line <= 1 else max(err_line, 1)
     if lower_key == "require":
+        return key_line if err_line <= 1 else max(err_line, 1)
+    if lower_key in ("attachment", "attachments"):
         return key_line if err_line <= 1 else max(err_line, 1)
     if err_code == MessageCode.VALIDATION_CODE_MISSING_VALIDATION_ERROR:
         return key_line

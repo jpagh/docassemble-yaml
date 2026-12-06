@@ -4136,3 +4136,16 @@ def test_builtin_exception_has_exception_detail() -> None:
         item for item in get_completions(source, 1, 5) if item.label == "ValueError"
     ]
     assert len(items) == 1
+
+
+def test_top_level_completions_include_submit() -> None:
+    source = "question: Confirm\nsub\n"
+    labels = {item.label for item in get_completions(source, 1, 3)}
+    assert "submit" in labels
+
+
+def test_attachment_completions_include_flattened_checkbox_labels() -> None:
+    source = "question: Download\nattachment:\n  name: Form\n  flat\n"
+    labels = {item.label for item in get_completions(source, 3, 6)}
+    assert "flattened checkbox label" in labels
+    assert "flattened checkbox unselected label" in labels

@@ -2,9 +2,55 @@ from typing import Any
 
 """Generated fallback stub for docassemble.base.util."""
 
-def alpha(*args: Any, **kwargs: Any) -> Any: ...
-def roman(*args: Any, **kwargs: Any) -> Any: ...
-def item_label(*args: Any, **kwargs: Any) -> Any: ...
+def alpha(num: Any, case: Any = ...) -> Any:
+    """
+    Return a letter label for a zero-based index (A, B, … Z, AA, AB, …).
+
+    Args:
+        num (int): The zero-based index.
+        case (str, optional): ``'upper'`` for uppercase (default) or
+            ``'lower'`` for lowercase.
+
+    Returns:
+        str: The alphabetical label (e.g. ``alpha(0)`` returns ``'A'``,
+            ``alpha(25)`` returns ``'Z'``, ``alpha(26)`` returns ``'AA'``).
+    """
+
+def roman(num: Any, case: Any = ...) -> Any:
+    """
+    Return a Roman numeral for a zero-based index.
+
+    Args:
+        num (int): The zero-based index (0–3998).
+        case (str, optional): ``'upper'`` for uppercase (default) or
+            ``'lower'`` for lowercase.
+
+    Returns:
+        str: The Roman numeral for ``num + 1`` (e.g. ``roman(0)`` returns
+            ``'I'``, ``roman(65)`` returns ``'LXVI'``).
+
+    Raises:
+        ValueError: If ``num + 1`` is not between 1 and 3999.
+        TypeError: If ``num`` is not an integer.
+    """
+
+def item_label(num: Any, level: Any = ..., punctuation: Any = ...) -> Any:
+    """
+    Return a formatted list item label for a given zero-based index and outline level.
+
+    Args:
+        num (int): The zero-based index of the item.
+        level (int, optional): The outline level (0–6).  Level 0 uses
+            Roman numerals, 1 uses uppercase letters, 2 and 4 use Arabic
+            numerals, 3 and 5 use lowercase letters, 6 uses lowercase Roman
+            numerals. Defaults to ``0``.
+        punctuation (bool, optional): If ``True``, appends the appropriate
+            punctuation mark. Defaults to ``True``.
+
+    Returns:
+        str: The formatted label (e.g. ``'I.'``, ``'A.'``, ``'1.'``,
+            ``'a)'``, ``'(1)'``, ``'(a)'``, ``'i)'``).
+    """
 
 ordinal: Any
 
@@ -12,20 +58,146 @@ ordinal_number: Any
 
 comma_list: Any
 
-def word(*args: Any, **kwargs: Any) -> Any: ...
-def get_language(*args: Any, **kwargs: Any) -> Any: ...
-def set_language(*args: Any, **kwargs: Any) -> Any: ...
-def get_dialect(*args: Any, **kwargs: Any) -> Any: ...
-def get_voice(*args: Any, **kwargs: Any) -> Any: ...
-def set_country(*args: Any, **kwargs: Any) -> Any: ...
-def get_country(*args: Any, **kwargs: Any) -> Any: ...
-def get_locale(*args: Any, **kwargs: Any) -> Any: ...
-def set_locale(*args: Any, **kwargs: Any) -> Any: ...
-def update_locale(*args: Any, **kwargs: Any) -> Any: ...
+def word(the_word: Any, **kwargs: Any) -> Any:
+    """
+    Return the word translated into the current language.
+
+    If no translation is found for the current language, the input is
+    returned unchanged.  Used throughout docassemble to support
+    multilingual interviews.
+
+    Args:
+        the_word (str): The word or phrase to translate.
+        **kwargs: Optional keyword arguments.  Pass ``language`` to
+            look up a translation for a specific language, or
+            ``capitalize=True`` to capitalize the result.
+
+    Returns:
+        str: The translated (or original) word.
+    """
+
+def get_language() -> Any:
+    """
+    Return the current language code.
+
+    Returns:
+        str: The current language code (e.g., ``'en'``, ``'es'``).
+    """
+
+def set_language(lang: Any, dialect: Any = ..., voice: Any = ...) -> Any:
+    """
+    Set the language used for linguistic functions and the web application.
+
+    Does not change the Python locale; call ``update_locale()`` for that.
+    Should be called in an ``initial`` code block so it takes effect on every
+    page load.
+
+    Args:
+        lang (str): A lowercase ISO-639-1 or ISO-639-3 language code
+            (e.g., ``'en'``, ``'es'``, ``'fr'``).
+        dialect (str, optional): A dialect code for the text-to-speech engine.
+            Defaults to None.
+        voice (str, optional): A voice name for the text-to-speech engine.
+            Defaults to None.
+    """
+
+def get_dialect() -> Any:
+    """
+    Return the current dialect.
+
+    Returns:
+        str: The dialect code set by the ``dialect`` keyword argument to
+            :func:`set_language`, or ``None`` if no dialect has been set.
+    """
+
+def get_voice() -> Any:
+    """
+    Return the current voice.
+
+    Returns:
+        str: The voice name set by the ``voice`` keyword argument to
+            :func:`set_language`, or ``None`` if no voice has been set.
+    """
+
+def set_country(country: Any) -> Any:
+    """
+    Set the current country used for phone number formatting and other locale features.
+
+    Args:
+        country (str): A two-letter uppercase ISO 3166-1 alpha-2 country code
+            (e.g., ``'US'``, ``'GB'``, ``'DE'``).
+    """
+
+def get_country() -> Any:
+    """
+    Return the current country code.
+
+    Returns:
+        str: A two-letter uppercase ISO 3166-1 alpha-2 country code
+            (e.g., ``'US'``). Defaults to ``'US'`` unless configured otherwise.
+    """
+
+def get_locale(*pargs: Any) -> Any:
+    """
+    Return the current locale setting or a specific locale convention.
+
+    With no arguments, returns the locale string previously set with
+    :func:`set_locale`.  With one argument, returns the value of the named
+    locale convention (e.g. ``'currency_symbol'``), taking into account any
+    overrides set with :func:`set_locale`.
+
+    Args:
+        *pargs: An optional locale convention name (e.g.
+            ``'currency_symbol'``).
+
+    Returns:
+        str or None: The locale string when called with no arguments, or the
+            value of the requested locale convention (``None`` if not found).
+    """
+
+def set_locale(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Set the current locale string and/or locale convention overrides.
+
+    Calling ``set_locale('FR.utf8')`` stores the locale string so that
+    :func:`get_locale` returns it.  The actual Python locale does not change
+    until :func:`update_locale` is called.  Keyword arguments such as
+    ``currency_symbol`` override individual locale conventions used by
+    functions like :func:`currency` and :func:`currency_symbol`.
+
+    Args:
+        *pargs: An optional locale string (e.g. ``'FR.utf8'``).
+        **kwargs: Locale convention overrides (e.g. ``currency_symbol='€'``).
+    """
+
+def update_locale() -> Any:
+    """
+    Update the Python locale based on the current language and locale settings.
+
+    Applies the locale string previously set with :func:`set_locale` (combined
+    with the current language from :func:`get_language` when necessary) so that
+    Python's ``locale`` module reflects the desired locale.  This is required
+    for functions like :func:`currency` and :func:`currency_symbol` to produce
+    locale-appropriate formatting.
+    """
 
 comma_and_list: Any
 
-def need(*args: Any, **kwargs: Any) -> Any: ...
+def need(*pargs: Any) -> Any:
+    """
+    Ensure that the given variables are defined, asking questions if necessary.
+
+    Evaluating each argument causes docassemble to seek its definition
+    through the normal interview logic.  The function always returns
+    ``True``.  Using ``need()`` is purely for readability; writing
+    ``need(x, y)`` is equivalent to writing ``x; y`` in a code block.
+
+    Args:
+        *pargs: Variables whose definitions should be ensured.
+
+    Returns:
+        bool: Always ``True``.
+    """
 
 nice_number: Any
 
@@ -45,9 +217,56 @@ indefinite_article: Any
 
 capitalize: Any
 
-def space_to_underscore(*args: Any, **kwargs: Any) -> Any: ...
-def force_ask(*args: Any, **kwargs: Any) -> Any: ...
-def force_gather(*args: Any, **kwargs: Any) -> Any: ...
+def space_to_underscore(a: Any) -> Any:
+    """
+    Convert spaces to underscores and sanitize the input for use as a filename.
+
+    Replaces spaces with underscores and removes characters that are not safe
+    for filenames using Werkzeug's ``secure_filename``.
+
+    Args:
+        a: The value to convert (coerced to a string).
+
+    Returns:
+        str: A filename-safe string with spaces replaced by underscores.
+    """
+
+def force_ask(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Force docassemble to ask one or more questions, even if the variables are already defined.
+
+    Triggers the actions mechanism so that the interview shows a question
+    corresponding to each specified variable name, regardless of whether the
+    variable is already defined.  Code after ``force_ask()`` is never reached.
+    Variable names must be passed as strings.
+
+    Args:
+        *pargs: Variable name strings (or action dictionaries) identifying
+            the questions to ask.
+        **kwargs: Optional keyword arguments including ``forget_prior``
+            (bool, default ``False``) to clear pending actions before
+            adding new ones, and ``evaluate`` (bool, default ``False``) to
+            resolve alias variable names to their intrinsic names.
+    """
+
+def force_gather(*pargs: Any, forget_prior: Any = ..., evaluate: Any = ...) -> Any:
+    """
+    Force docassemble to keep seeking a definition for one or more variables.
+
+    Unlike :func:`force_ask`, this function affects the global interview
+    logic (for all users) and does not require the variable to be
+    undefined.  It adds each variable to an internal gather list so that
+    :func:`process_action` continues to seek its definition until it is
+    defined.  Code after ``force_gather()`` is never reached.
+
+    Args:
+        *pargs: Variable name strings identifying the variables to gather.
+        forget_prior (bool, optional): If ``True``, clears any pending
+            actions before adding the new ones. Defaults to ``False``.
+        evaluate (bool, optional): If ``True``, resolves alias variable
+            names to their intrinsic names before gathering. Defaults to
+            ``False``.
+    """
 
 period_list: Any
 
@@ -55,36 +274,409 @@ name_suffix: Any
 
 currency: Any
 
-def static_image(*args: Any, **kwargs: Any) -> Any: ...
+def static_image(filereference: Any, width: Any = ...) -> Any:
+    """
+    Return the markup string to embed a static image.
+
+    Produces a ``[FILE ...]`` markup tag that docassemble renders as an
+    image.  Useful when the image path is assembled programmatically
+    rather than written literally in a template.
+
+    Args:
+        filereference (str): A package-qualified file reference such as
+            ``'docassemble.demo:crawling.png'``, or just ``'crawling.png'``
+            for a file in the current package.
+        width (str, optional): The display width, e.g. ``'2in'`` or
+            ``'50%'``. Defaults to ``None`` (no explicit width).
+
+    Returns:
+        str: A ``[FILE ...]`` markup string, or an error string if the
+            reference is invalid.
+    """
 
 title_case: Any
 
-def url_of(*args: Any, **kwargs: Any) -> Any: ...
-def process_action(*args: Any, **kwargs: Any) -> Any: ...
-def url_action(*args: Any, **kwargs: Any) -> Any: ...
-def get_info(*args: Any, **kwargs: Any) -> Any: ...
-def set_info(*args: Any, **kwargs: Any) -> Any: ...
-def get_config(*args: Any, **kwargs: Any) -> Any: ...
-def prevent_going_back(*args: Any, **kwargs: Any) -> Any: ...
-def qr_code(*args: Any, **kwargs: Any) -> Any: ...
-def action_menu_item(*args: Any, **kwargs: Any) -> Any: ...
-def from_b64_json(*args: Any, **kwargs: Any) -> Any: ...
-def defined(*args: Any, **kwargs: Any) -> Any: ...
-def define(*args: Any, **kwargs: Any) -> Any: ...
-def value(*args: Any, **kwargs: Any) -> Any: ...
-def message(*args: Any, **kwargs: Any) -> Any: ...
-def response(*args: Any, **kwargs: Any) -> Any: ...
-def json_response(*args: Any, **kwargs: Any) -> Any: ...
-def command(*args: Any, **kwargs: Any) -> Any: ...
-def single_paragraph(*args: Any, **kwargs: Any) -> Any: ...
-def quote_paragraphs(*args: Any, **kwargs: Any) -> Any: ...
-def location_returned(*args: Any, **kwargs: Any) -> Any: ...
-def location_known(*args: Any, **kwargs: Any) -> Any: ...
-def user_lat_lon(*args: Any, **kwargs: Any) -> Any: ...
-def interview_url(*args: Any, **kwargs: Any) -> Any: ...
-def interview_url_action(*args: Any, **kwargs: Any) -> Any: ...
-def interview_url_as_qr(*args: Any, **kwargs: Any) -> Any: ...
-def interview_url_action_as_qr(*args: Any, **kwargs: Any) -> Any: ...
+def url_of(file_reference: Any, **kwargs: Any) -> Any:
+    """
+    Return a URL to a file within a docassemble package or to a page in the application.
+
+    The ``file_reference`` can be a filename like ``'brochure.pdf'`` (relative
+    to the current package's ``static`` folder), a package-qualified reference
+    like ``'docassemble.mypackage:data/static/file.pdf'``, a ``DAFile`` object,
+    or one of several special strings (``'login'``, ``'register'``, ``'root'``,
+    ``'interview'``, ``'temp_url'``, ``'login_url'``, etc.). Keyword arguments
+    are passed as URL parameters.
+
+    Args:
+        file_reference: A filename, package-qualified reference, DAFile object,
+            or special string identifying the target.
+        **kwargs: Additional URL parameters or control arguments like
+            ``_external=True`` for a full URL or ``_attachment=True`` to
+            trigger a download.
+
+    Returns:
+        str: A URL string.
+    """
+
+def process_action() -> Any:
+    """
+    Process any pending interview action.
+
+    Checks whether an action has been requested (e.g., via a URL created by
+    :func:`url_action`) and, if so, handles it by calling :func:`force_ask`
+    on the indicated variable.  If no action is pending, returns without
+    doing anything.  This function is normally called automatically by
+    docassemble before evaluating ``initial`` and ``mandatory`` blocks, but
+    you can call it explicitly to control when actions are processed.
+    """
+
+def url_action(action: Any, **kwargs: Any) -> Any:
+    """
+    Return a URL that triggers an action in the current interview.
+
+    When visited, the URL causes :func:`process_action` to run the specified
+    action.  The action can run a code block labeled with ``event``, ask a
+    question, or define a variable.
+
+    Args:
+        action (str): The name of the action (variable or event) to trigger.
+        **kwargs: Arguments to pass to the action.  The special keyword
+            argument ``_forget_prior`` (bool), if ``True``, discards any
+            currently pending actions before running this one.
+
+    Returns:
+        str: A URL string that triggers the action when visited.
+    """
+
+def get_info(att: Any) -> Any:
+    """
+    Return the value of a global variable previously set with ``set_info()``.
+
+    Args:
+        att (str): The name of the attribute to retrieve.
+
+    Returns:
+        The value that was set for the attribute, or None if it was never set.
+    """
+
+def set_info(**kwargs: Any) -> Any:
+    """
+    Store global variables for later retrieval with ``get_info()``.
+
+    Typically called in an ``initial`` code block so the values are refreshed
+    on every page load. Common usage includes setting ``user`` and ``role``.
+
+    Args:
+        **kwargs: Keyword arguments whose names become attribute names and
+            whose values are stored for later retrieval.
+    """
+
+def get_config(key: Any, none_value: Any = ...) -> Any:
+    """
+    Return a value from the docassemble configuration file.
+
+    Args:
+        key (str): The configuration directive to look up.
+        none_value (optional): The value to return if the key is not found in
+            the configuration. Defaults to None.
+
+    Returns:
+        The configuration value associated with the key, or ``none_value``
+            if the key is not present.
+    """
+
+def prevent_going_back() -> Any:
+    """
+    Disable the back button so the user cannot revisit previous questions.
+
+    Once called, the user will not be able to go back and change any answers
+    entered before this point in the interview.
+    """
+
+def qr_code(string: Any, width: Any = ..., alt_text: Any = ...) -> Any:
+    """
+    Return the markup string to embed a QR code image for the given string.
+
+    Produces a ``[QR ...]`` markup tag that docassemble renders as a QR
+    code image.  Useful when the string to encode is assembled
+    programmatically rather than written literally in a template.
+
+    Args:
+        string (str): The text or URL to encode in the QR code.
+        width (str, optional): The display width, e.g. ``'2in'``. Defaults
+            to ``None`` (no explicit width).
+        alt_text (str, optional): The alt text for the image. Defaults to
+            ``None``.
+
+    Returns:
+        str: A ``[QR ...]`` markup string.
+    """
+
+def action_menu_item(label: Any, action: Any, **kwargs: Any) -> Any:
+    """
+    Return a menu item dictionary that triggers an action when clicked.
+
+    Constructs a dictionary with a ``label`` and a ``url`` (created via
+    :func:`url_action`) for use in the ``menu_items`` special variable.
+
+    Args:
+        label (str): The text displayed in the menu.
+        action (str): The action name to trigger when the item is clicked.
+        **kwargs: Arguments passed on to the action via :func:`url_action`.
+            The special argument ``_screen_size`` (``'small'`` or
+            ``'large'``) restricts the item to the given screen size.
+
+    Returns:
+        dict: A dictionary with keys ``label`` and ``url``, and optionally
+            ``screen_size``.
+    """
+
+def from_b64_json(string: Any) -> Any:
+    """
+    Decode a base-64 string and parse it as JSON, returning the resulting object.
+
+    This is an advanced function used to integrate external systems with
+    docassemble by decoding data that was encoded with base-64 JSON encoding.
+
+    Args:
+        string (str): A base-64-encoded JSON string, or ``None``.
+
+    Returns:
+        The Python object represented by the decoded JSON, or ``None`` if
+            ``string`` is ``None``.
+    """
+
+def defined(var: str, prior: Any = ...) -> bool:
+    """
+    Return ``True`` if the named interview variable is already defined.
+
+    Checks whether the variable is defined without triggering docassemble's
+    question-asking process.  The variable name must be passed as a string.
+
+    Args:
+        var (str): The name of the variable to check.
+        prior (bool, optional): If ``True``, on screens loaded after the
+            user pressed the Back button, also check the previous set of
+            interview answers. Defaults to ``False``.
+
+    Returns:
+        bool: ``True`` if the variable is defined, ``False`` otherwise.
+    """
+
+def define(var: Any, val: Any) -> Any:
+    """
+    Set an interview variable by name to the given value.
+
+    Equivalent to writing ``var_name = val`` in a code block, but uses a
+    string for the variable name.
+
+    Args:
+        var (str): The name of the variable to define (must be a valid
+            Python identifier or expression).
+        val: The value to assign to the variable.
+    """
+
+def value(var: str, prior: Any = ...) -> Any:
+    """
+    Return the value of an interview variable specified by name.
+
+    Equivalent to evaluating the variable directly, but uses a string for
+    the variable name.  If the variable is not yet defined, docassemble will
+    ask questions to define it.
+
+    Args:
+        var (str): The name of the variable whose value to return.
+        prior (bool, optional): If ``True``, on screens loaded after the
+            user pressed the Back button, look in the previous set of
+            interview answers. Defaults to ``False``.
+
+    Returns:
+        The value of the specified variable.
+    """
+
+def message(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Stop the interview and present a message screen to the user.
+
+    Raises a ``QuestionError`` so that docassemble immediately shows a screen
+    with the given title and optional subquestion text.  Code after
+    ``message()`` is never executed.
+
+    Args:
+        *pargs: Positional arguments passed to the underlying
+            ``QuestionError``.  The first argument is the title
+            (``question``) and the optional second argument is the body
+            (``subquestion``).
+        **kwargs: Keyword arguments such as ``question``, ``subquestion``,
+            ``show_restart``, ``show_exit``, ``show_leave``, ``url``, and
+            ``buttons``.
+    """
+
+def response(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Send a custom HTTP response instead of the normal interview screen.
+
+    Raises a ``ResponseError`` so that docassemble immediately returns the
+    specified content to the client.  Code after ``response()`` is never
+    executed.
+
+    Args:
+        *pargs: Positional arguments passed to the underlying
+            ``ResponseError``.
+        **kwargs: Keyword arguments specifying the response type and
+            content.  Use one of: ``response`` (text), ``binaryresponse``
+            (bytes), ``file`` (``DAFile`` or package reference), or ``url``
+            (redirect target).  Optional: ``content_type`` and
+            ``response_code`` (default ``200``).
+    """
+
+def json_response(data: Any, response_code: Any = ...) -> Any:
+    """
+    Send the given data as a JSON HTTP response.
+
+    A shorthand for calling :func:`response` with a JSON-encoded binary
+    body and ``content_type='application/json'``.  Code after
+    ``json_response()`` is never executed.
+
+    Args:
+        data: The data to serialize and return as JSON.
+        response_code (int, optional): The HTTP response code. Defaults to
+            ``200``.
+    """
+
+def command(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Trigger an interview exit command such as exit, logout, or restart.
+
+    Raises a ``CommandError`` so that docassemble immediately processes the
+    specified command.  Code after ``command()`` is never executed.
+
+    Args:
+        *pargs: The command string as the first positional argument.  Valid
+            values are ``'restart'``, ``'new_session'``, ``'exit'``,
+            ``'logout'``, ``'exit_logout'``, ``'leave'``, and
+            ``'signin'``.
+        **kwargs: Optional keyword arguments such as ``url`` (the redirect
+            target) and ``sleep`` (seconds to pause in scheduled tasks).
+    """
+
+def single_paragraph(text: Any) -> Any:
+    """
+    Replace all line breaks in the text with spaces, collapsing it to a single paragraph.
+
+    Useful when embedding user-supplied text in a Markdown block-quote or
+    similar context where internal line breaks would break the formatting.
+
+    Args:
+        text (str): The text to process.
+
+    Returns:
+        str: The text with all newline characters replaced by spaces.
+    """
+
+def quote_paragraphs(text: Any) -> Any:
+    """
+    Wrap each paragraph in the text with Markdown block-quote formatting.
+
+    Adds ``> `` before each paragraph so that the text is displayed as a
+    Markdown block-quote.
+
+    Args:
+        text (str): The text to quote.
+
+    Returns:
+        str: The text with each paragraph prefixed by ``'> '``.
+    """
+
+def location_returned() -> Any:
+    """
+    Return True if an attempt has been made to transmit the user's GPS location.
+
+    Returns True even if the attempt was unsuccessful or the user refused to
+    consent to the transfer. Use ``location_known()`` to test whether the
+    location was successfully obtained.
+
+    Returns:
+        bool: True if a location transmission has been attempted, False otherwise.
+    """
+
+def location_known() -> Any:
+    """
+    Return True if docassemble successfully obtained the user's GPS location.
+
+    Returns:
+        bool: True if the user's latitude and longitude are known, False otherwise.
+    """
+
+def user_lat_lon() -> Any:
+    """
+    Return the user's latitude and longitude as a tuple.
+
+    Returns:
+        tuple: A ``(latitude, longitude)`` tuple of floats if the location is
+            known, or ``(None, None)`` if the location is not available. If
+            there was a location error, returns ``(error_message, error_message)``.
+    """
+
+def interview_url(**kwargs: Any) -> Any:
+    """
+    Return a URL that links directly to the current interview session.
+
+    Used in multi-user interviews to invite additional users to participate.
+    Keyword arguments are included as URL parameters. Special keyword arguments
+    include ``i`` (interview filename), ``session`` (session ID), ``local``
+    (return a relative URL), ``new_session``, ``reset``, ``style``,
+    ``temporary`` (expire in N hours), and ``once_temporary``.
+
+    Returns:
+        str: A URL string pointing to the interview session.
+    """
+
+def interview_url_action(action: Any, **kwargs: Any) -> Any:
+    """
+    Return a URL that links to the interview and triggers a specified action.
+
+    Like ``interview_url()``, but additionally encodes an action to run when
+    the URL is visited. Keyword arguments are passed as action arguments, except
+    for ``i``, ``session``, ``local``, ``new_session``, ``reset``,
+    ``_forget_prior``, ``style``, ``temporary``, and ``once_temporary``, which
+    control the URL behavior.
+
+    Args:
+        action (str): The name of the action to trigger.
+        **kwargs: Arguments to the action and URL modifiers.
+
+    Returns:
+        str: A URL string that will trigger the specified action when visited.
+    """
+
+def interview_url_as_qr(**kwargs: Any) -> Any:
+    """
+    Return markup for a QR code linking to the current interview session.
+
+    Can be used to pass control from a web browser or a paper handout to a
+    mobile device. Accepts the same keyword arguments as ``interview_url()``,
+    plus ``alt_text`` and ``width`` for the QR code image.
+
+    Returns:
+        str: Markup string containing a QR code image linking to the interview.
+    """
+
+def interview_url_action_as_qr(action: Any, **kwargs: Any) -> Any:
+    """
+    Return markup for a QR code linking to the interview with a specified action.
+
+    Like ``interview_url_as_qr()``, but the URL encodes an action to run when
+    visited. Accepts the same keyword arguments as ``interview_url_action()``,
+    plus ``alt_text`` and ``width`` for the QR code image.
+
+    Args:
+        action (str): The name of the action to trigger when the QR code is scanned.
+        **kwargs: Arguments to the action and URL/image modifiers.
+
+    Returns:
+        str: Markup string containing a QR code image linking to the action URL.
+    """
 
 class LatitudeLongitude(DAObject):
     """
@@ -1309,7 +1901,7 @@ class DAObject:
         """
     def is_user(self) -> Any:
         """Return True if this object is the current user, otherwise False."""
-    def initializeAttribute(self, *pargs: Any, **kwargs: Any) -> Any:
+    def initialize_attribute(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Define an attribute as a newly initialized DAObject, if not already defined.
 
@@ -1326,11 +1918,12 @@ class DAObject:
         Returns:
             DAObject: The newly created (or already existing) attribute object.
         """
-    def reInitializeAttribute(self, *pargs: Any, **kwargs: Any) -> Any:
+    initializeAttribute = initialize_attribute
+    def reinitialize_attribute(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Redefine an attribute as a newly initialized DAObject, overwriting any existing value.
 
-        Like ``initializeAttribute()``, but overwrites the attribute even if
+        Like ``initialize_attribute()``, but overwrites the attribute even if
         it is already defined.
 
         Args:
@@ -1342,6 +1935,7 @@ class DAObject:
         Returns:
             DAObject: The newly created attribute object.
         """
+    reInitializeAttribute = reinitialize_attribute
     def attribute_defined(self, name: Any) -> Any:
         """
         Return True if the named attribute is defined, otherwise False.
@@ -1577,6 +2171,7 @@ class DAList(DAObject):
         Raises:
             DAError: If the first argument is not a non-negative integer.
         """
+    initialize_object = initializeObject
     def set_object_type(self, object_type: Any) -> Any:
         """
         Set the object type used when creating new list items.
@@ -1718,6 +2313,7 @@ class DAList(DAObject):
         Returns:
             DAObject: The newly created object appended to the list.
         """
+    append_object = appendObject
     def append(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Add one or more items to the end of the list.
@@ -2077,8 +2673,8 @@ class DAList(DAObject):
         """
     def _reorder(self, *pargs: Any) -> Any: ...
     def _reorder_buttons(self, classes: Any, index: Any) -> Any: ...
-    def _edit_button(self, url: Any, classes: Any) -> Any: ...
-    def _delete_button(self, url: Any, classes: Any) -> Any: ...
+    def _edit_button(self, url: Any, classes: Any, item: Any) -> Any: ...
+    def _delete_button(self, url: Any, classes: Any, item: Any) -> Any: ...
     def item_actions(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Return HTML action buttons for editing and deleting a list item.
@@ -2317,6 +2913,7 @@ class DADict(DAObject):
         Returns:
             DAObject: The newly created object stored at ``self[entry]``.
         """
+    initialize_object = initializeObject
     def new(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Initialize new dictionary entries as DAObject instances.
@@ -2754,8 +3351,8 @@ class DADict(DAObject):
         Returns:
             str: A pronoun such as "they", "she", "he", "you", or "we".
         """
-    def _edit_button(self, url: Any, classes: Any) -> Any: ...
-    def _delete_button(self, url: Any, classes: Any) -> Any: ...
+    def _edit_button(self, url: Any, classes: Any, item: Any) -> Any: ...
+    def _delete_button(self, url: Any, classes: Any, item: Any) -> Any: ...
     def item_actions(self, *pargs: Any, **kwargs: Any) -> Any:
         """
         Return HTML action buttons for editing and deleting a dictionary entry.
@@ -4284,8 +4881,37 @@ def returning_user(minutes: Any = ..., hours: Any = ..., days: Any = ...) -> Any
             after 6 hours by default); False otherwise or on POST requests.
     """
 
-def action_arguments(*args: Any, **kwargs: Any) -> Any: ...
-def action_argument(*args: Any, **kwargs: Any) -> Any: ...
+def action_arguments() -> Any:
+    """
+    Return a dictionary of arguments passed to the current action.
+
+    Used when processing an action triggered by ``url_action()`` or
+    ``interview_url_action()``. The special keys ``_initial`` and ``_changed``
+    are excluded from the result.
+
+    Returns:
+        dict: A dictionary of keyword arguments passed to the action, or an
+            empty dictionary if no arguments were provided.
+    """
+
+def action_argument(item: Any = ...) -> Any:
+    """
+    Return the value of a named argument for the current action.
+
+    Used when processing an action triggered by ``url_action()`` or
+    ``interview_url_action()``. If called without an argument, returns the
+    name of the action itself (useful in ``initial`` blocks before calling
+    ``process_action()``). Returns None if no action is active.
+
+    Args:
+        item (str, optional): The name of the argument to retrieve. If omitted,
+            the name of the action itself is returned. Defaults to None.
+
+    Returns:
+        The value of the specified argument, the action name (if ``item`` is
+            None), or None if the action or argument is not found.
+    """
+
 def timezone_list() -> Any:
     """
     Return a sorted list of all available IANA timezone names.
@@ -4477,13 +5103,77 @@ def today(timezone: Any = ..., format: Any = ...) -> Any:
             formatted date string if ``format`` is specified.
     """
 
-def get_default_timezone(*args: Any, **kwargs: Any) -> Any: ...
-def user_logged_in(*args: Any, **kwargs: Any) -> Any: ...
-def interface(*args: Any, **kwargs: Any) -> Any: ...
-def user_privileges(*args: Any, **kwargs: Any) -> Any: ...
-def user_has_privilege(*args: Any, **kwargs: Any) -> Any: ...
-def user_info(*args: Any, **kwargs: Any) -> Any: ...
-def current_context(*args: Any, **kwargs: Any) -> Any: ...
+def get_default_timezone() -> str: ...
+def user_logged_in() -> Any:
+    """
+    Return True if the user is logged in, False otherwise.
+
+    Returns:
+        bool: True if the current user is authenticated, False otherwise.
+    """
+
+def interface() -> Any:
+    """
+    Return a string describing how the interview is being accessed.
+
+    Possible return values are ``'web'`` (browser), ``'json'`` (web with JSON
+    parameter), ``'api'`` (REST API), ``'sms'`` (SMS/text message), ``'cron'``
+    (scheduled task), or ``'worker'`` (background process).
+
+    Returns:
+        str: The interface type, or None if unknown.
+    """
+
+def user_privileges() -> Any:
+    """
+    Return a list of the current user's privileges.
+
+    For users who are not logged in, this is always ``['user']``. For
+    scheduled tasks, this is ``['cron']``.
+
+    Returns:
+        list: A list of privilege strings (e.g., ``['user', 'admin']``).
+    """
+
+def user_has_privilege(*pargs: Any) -> Any:
+    """
+    Return True if the current user has any of the given privileges.
+
+    Args:
+        *pargs: One or more privilege names (strings) or lists of privilege
+            names. Returns True if the user holds any of the named privileges.
+
+    Returns:
+        bool: True if the user has at least one of the specified privileges,
+            False otherwise.
+    """
+
+def user_info() -> Any:
+    """
+    Return an object with information about the current user's profile.
+
+    The returned object has attributes including ``id``, ``first_name``,
+    ``last_name``, ``email``, ``login_method``, ``phone_number``, ``country``,
+    ``subdivision_first``, ``subdivision_second``, ``subdivision_third``,
+    ``organization``, ``language``, ``timezone``, and ``privileges``.
+
+    Returns:
+        TheUser: An object with attributes describing the current user.
+    """
+
+def current_context() -> Any:
+    """
+    Return an object describing the context in which Python code is executing.
+
+    The returned object has attributes including ``session``, ``filename``,
+    ``package``, ``question_id``, ``current_filename``, ``current_package``,
+    ``variable``, ``current_section``, ``inside_of``, ``attachment``, and
+    ``request_url``.
+
+    Returns:
+        TheContext: An object with context attributes for the current execution.
+    """
+
 def task_performed(task: Any, persistent: Any = ...) -> Any:
     """
     Return True if the given task has been performed at least once.
@@ -4547,10 +5237,66 @@ def set_task_counter(task: Any, times: Any, persistent: Any = ...) -> Any:
             persistent task store. Defaults to False.
     """
 
-def background_action(*args: Any, **kwargs: Any) -> Any: ...
-def background_response(*args: Any, **kwargs: Any) -> Any: ...
-def background_response_action(*args: Any, **kwargs: Any) -> Any: ...
-def background_error_action(*args: Any, **kwargs: Any) -> Any: ...
+def background_action(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Start an interview action as a background (Celery) task and return immediately.
+
+    The specified action runs asynchronously in a Celery worker.  Returns a
+    task object whose ``.ready()``, ``.failed()``, ``.wait()``, ``.get()``,
+    and ``.result()`` methods can be used to monitor and retrieve the result.
+
+    Args:
+        *pargs: The action name as the first positional argument, and an
+            optional second argument for the UI notification mode.
+        **kwargs: Arguments to pass to the action, accessible inside the
+            action via :func:`action_argument`.
+
+    Returns:
+        A task object representing the background task.
+    """
+
+def background_response(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Finish a background task and optionally return a result.
+
+    Must be called at the end of every background action code block.
+    When called with a value, that value is retrievable via ``.get()``
+    on the task object.  Can also be called with keyword arguments to
+    populate target areas on the screen, set field values, run
+    JavaScript, or trigger a screen refresh.
+
+    Args:
+        *pargs: An optional return value, or special control strings
+            such as ``'refresh'``, ``'javascript'``, ``'flash'``, or
+            ``'fields'``.
+        **kwargs: Optional keyword arguments such as ``target`` and
+            ``content`` for populating ``[TARGET ...]`` areas.
+    """
+
+def background_response_action(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Finish a background task by triggering an action to save values to the interview dictionary.
+
+    Use this instead of :func:`background_response` when the background task
+    needs to persist changes to interview variables.  The first argument is
+    the name of the action to run; keyword arguments are passed to that action.
+
+    Args:
+        *pargs: The action name as the first positional argument.
+        **kwargs: Arguments to pass to the specified action.
+    """
+
+def background_error_action(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Register an action to run if the current background task raises an error.
+
+    Sets up an error handler for the background task.  If the task raises an
+    exception, the specified action will be run.
+
+    Args:
+        *pargs: The action name as the first positional argument.
+        **kwargs: Arguments to pass to the error-handling action.
+    """
 
 us: Any
 
@@ -4707,18 +5453,155 @@ SVMMachineLearner: Any
 
 RandomForestMachineLearner: Any
 
-def set_live_help_status(*args: Any, **kwargs: Any) -> Any: ...
-def chat_partners_available(*args: Any, **kwargs: Any) -> Any: ...
-def phone_number_in_e164(*args: Any, **kwargs: Any) -> Any: ...
-def phone_number_formatted(*args: Any, **kwargs: Any) -> Any: ...
-def phone_number_is_valid(*args: Any, **kwargs: Any) -> Any: ...
-def countries_list(*args: Any, **kwargs: Any) -> Any: ...
-def country_name(*args: Any, **kwargs: Any) -> Any: ...
-def write_record(*args: Any, **kwargs: Any) -> Any: ...
-def read_records(*args: Any, **kwargs: Any) -> Any: ...
-def delete_record(*args: Any, **kwargs: Any) -> Any: ...
-def variables_as_json(*args: Any, **kwargs: Any) -> Any: ...
-def all_variables(*args: Any, **kwargs: Any) -> Any: ...
+def set_live_help_status(
+    availability: Any = ..., mode: Any = ..., partner_roles: Any = ...
+) -> Any:
+    """
+    Configure the live help (chat) feature for the current interview session.
+
+    Args:
+        availability (str or bool, optional): Set to ``'available'`` or
+            ``True`` to enable live help, ``'unavailable'`` or ``False``
+            to disable it, or ``'observeonly'`` to allow the monitor to
+            observe but not chat.
+        mode (str, optional): Chat mode; one of ``'help'``, ``'peer'``,
+            or ``'peerhelp'``.
+        partner_roles (str or list, optional): The roles of monitors with
+            whom the user may chat.
+    """
+
+def chat_partners_available(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Return the number of chat partners available to the user.
+
+    Args:
+        *pargs: One or more partner role names (strings or lists of strings)
+            to include as valid chat partners.
+        partner_roles (list, optional): Additional partner roles. Defaults to [].
+        mode (str, optional): The chat mode, e.g., ``'peerhelp'``. Defaults to
+            ``'peerhelp'``.
+
+    Returns:
+        dict: A dictionary with keys ``'peer'`` and ``'help'``, each mapping to
+            an integer count of available partners.
+    """
+
+def phone_number_in_e164(number: Any, country: Any = ...) -> Any:
+    """
+    Return a phone number formatted in E.164 international format.
+
+    Args:
+        number (str): The phone number to format.
+        country (str, optional): An ISO 3166-1 alpha-2 country code (e.g.
+            ``'US'``, ``'SE'``) used to interpret the number. Defaults to
+            the result of :func:`get_country`.
+
+    Returns:
+        str or None: The number in E.164 format (e.g. ``'+12025551234'``),
+            or ``None`` if the number could not be formatted.
+    """
+
+def phone_number_formatted(number: Any, country: Any = ...) -> Any:
+    """
+    Return a phone number in the national format for the specified country.
+
+    Args:
+        number (str): The phone number to format.
+        country (str, optional): An ISO 3166-1 alpha-2 country code used
+            to determine national formatting conventions. Defaults to the
+            result of :func:`get_country`.
+
+    Returns:
+        str or None: The number in national format, or ``None`` if the
+            number could not be formatted.
+    """
+
+def phone_number_is_valid(number: Any, country: Any = ...) -> Any:
+    """
+    Return ``True`` if the phone number is valid for the specified country.
+
+    Args:
+        number (str): The phone number to validate.
+        country (str, optional): An ISO 3166-1 alpha-2 country code used
+            to determine applicable standards. Defaults to the result of
+            :func:`get_country`.
+
+    Returns:
+        bool: ``True`` if the number is valid, ``False`` otherwise.
+    """
+
+def countries_list() -> Any:
+    """
+    Return a list of countries sorted by name, suitable for use in a multiple-choice field.
+
+    Each element in the list is a single-key dictionary mapping the two-letter
+    ISO 3166-1 alpha-2 country code to the country name.
+
+    Returns:
+        list: A list of dicts, each mapping a country code (str) to a country name (str).
+    """
+
+def country_name(country_code: Any) -> Any:
+    """
+    Return the full name of a country given its two-letter ISO 3166-1 alpha-2 code.
+
+    The name is passed through the ``word()`` function for translation.
+
+    Args:
+        country_code (str): A two-letter, capitalized country code (e.g., ``'US'``, ``'DE'``).
+
+    Returns:
+        str: The full name of the country in the current language.
+    """
+
+def write_record(key: Any, data: Any) -> int: ...
+def read_records(key: Any) -> Any: ...
+def delete_record(key: Any, the_id: Any) -> Any: ...
+def variables_as_json(include_internal: Any = ...) -> Any:
+    """
+    Send all interview session variables as a JSON HTTP response.
+
+    Like :func:`all_variables` combined with :func:`json_response`: returns
+    all interview variables in simplified, JSON-serializable form.  Code
+    after ``variables_as_json()`` is never executed.
+
+    Args:
+        include_internal (bool, optional): If ``True``, includes the
+            ``_internal`` and ``nav`` variables in the output. Defaults to
+            ``False``.
+    """
+
+def all_variables(
+    simplify: Any = ...,
+    include_internal: Any = ...,
+    special: Any = ...,
+    make_copy: Any = ...,
+) -> Any:
+    """
+    Return the interview session variables as a dictionary.
+
+    By default, returns a simplified dictionary suitable for JSON
+    serialization (objects converted to dicts, dates to ISO strings).
+    Use ``simplify=False`` for the raw Python dictionary.
+
+    Args:
+        simplify (bool, optional): If ``True`` (default), converts objects
+            to JSON-friendly representations. If ``False``, returns the raw
+            Python dictionary.
+        include_internal (bool, optional): If ``True``, includes the
+            ``_internal`` and ``nav`` variables. Defaults to ``False``.
+        special (str or bool, optional): Pass ``'titles'`` to return
+            interview title metadata, ``'metadata'`` to return consolidated
+            metadata, or ``'tags'`` to return the current session tags.
+            Defaults to ``False``.
+        make_copy (bool, optional): When ``simplify=False``, if ``True``
+            returns a deep copy of the dictionary. Defaults to ``False``.
+
+    Returns:
+        dict or set: The interview variables dictionary, or a set of tags
+            when ``special='tags'``.
+    """
+
 def ocr_file(
     image_file: Any,
     language: Any = ...,
@@ -4849,13 +5732,124 @@ def terminate_sms_session(phone_number: Any, config: Any = ...) -> Any:
         bool: True if a session was terminated; False otherwise.
     """
 
-def language_from_browser(*args: Any, **kwargs: Any) -> Any: ...
-def device(*args: Any, **kwargs: Any) -> Any: ...
-def interview_email(*args: Any, **kwargs: Any) -> Any: ...
-def get_emails(*args: Any, **kwargs: Any) -> Any: ...
-def plain(*args: Any, **kwargs: Any) -> Any: ...
-def bold(*args: Any, **kwargs: Any) -> Any: ...
-def italic(*args: Any, **kwargs: Any) -> Any: ...
+def language_from_browser(*pargs: Any) -> Any:
+    """
+    Return the user's preferred language based on the browser's Accept-Language header.
+
+    Reads the Accept-Language HTTP header and returns the first recognized
+    ISO-639-1, ISO-639-2, or ISO-639-3 language code. If called with arguments,
+    only languages in the argument list are considered valid.
+
+    Args:
+        *pargs: Optional list of valid language codes. If provided, only these
+            codes are considered, and None is returned if the browser's preferred
+            language is not in the list.
+
+    Returns:
+        str: A language code (e.g., ``'en'``, ``'es'``) or None if the language
+            cannot be determined.
+    """
+
+def device(ip: Any = ...) -> Any:
+    """
+    Return information about the user's device or IP address.
+
+    Args:
+        ip (bool, optional): If True, return the user's IP address as a string
+            instead of device information. Defaults to False.
+
+    Returns:
+        object: A user-agent object with browser and device information, or
+            a string IP address when ``ip=True``. Returns None if device
+            information cannot be determined.
+    """
+
+def interview_email(key: Any = ..., index: Any = ...) -> Any:
+    """
+    Return an e-mail address that routes incoming messages to this interview session.
+
+    The address is a unique random identifier at the configured incoming mail
+    domain. Every call with the same ``key`` and ``index`` returns the same address.
+
+    Args:
+        key (str, optional): A label to distinguish different e-mail addresses
+            for the same session (e.g., ``'evidence'``, ``'opposing counsel'``).
+            Defaults to None.
+        index (int, optional): An integer to further distinguish addresses under
+            the same ``key``. Requires ``key`` to be set. Defaults to None.
+
+    Returns:
+        str: An e-mail address string (e.g., ``'kgjeir@help.example.com'``).
+    """
+
+def get_emails(key: Any = ..., index: Any = ...) -> Any:
+    """
+    Return information about e-mail addresses and messages for this interview session.
+
+    Returns a list of objects, each with attributes ``address``, ``emails``,
+    ``key``, and ``index``.
+
+    Args:
+        key (str, optional): Filter results to addresses created with this key.
+            Defaults to None (returns all addresses).
+        index (int, optional): Further filter to the address with this index
+            under the given ``key``. Defaults to None.
+
+    Returns:
+        list: A list of objects representing e-mail addresses and their received
+            messages.
+    """
+
+def plain(text: Any, default: Any = ...) -> Any:
+    """
+    Return the text as-is, or an empty string (or default) if the text is blank.
+
+    Useful in templates when you want blank values to produce no output
+    instead of an empty string.
+
+    Args:
+        text: The value to return.
+        default (optional): Value to return if ``text`` is blank or
+            ``None``. Defaults to ``None`` (returns ``''``).
+
+    Returns:
+        str: The text, or the default value if the text is empty.
+    """
+
+def bold(text: Any, default: Any = ...) -> Any:
+    """
+    Return the text wrapped in Markdown bold formatting, or an empty string if blank.
+
+    If ``text`` is empty and ``default`` is provided, wraps ``default`` in
+    bold formatting instead.
+
+    Args:
+        text: The value to make bold.
+        default (optional): Fallback value (also bolded) if ``text`` is
+            blank. Defaults to ``None`` (returns ``''``).
+
+    Returns:
+        str: The text wrapped in ``**...**`` Markdown, or ``''`` if blank
+            and no default is given.
+    """
+
+def italic(text: Any, default: Any = ...) -> Any:
+    """
+    Return the text wrapped in Markdown italic formatting, or an empty string if blank.
+
+    If ``text`` is empty and ``default`` is provided, wraps ``default`` in
+    italic formatting instead.
+
+    Args:
+        text: The value to make italic.
+        default (optional): Fallback value (also italicized) if ``text``
+            is blank. Defaults to ``None`` (returns ``''``).
+
+    Returns:
+        str: The text wrapped in ``_..._`` Markdown, or ``''`` if blank
+            and no default is given.
+    """
+
 def path_and_mimetype(file_ref: Any) -> Any:
     """
     Return the filesystem path and MIME type of a file.
@@ -4869,15 +5863,138 @@ def path_and_mimetype(file_ref: Any) -> Any:
             MIME type string.
     """
 
-def states_list(*args: Any, **kwargs: Any) -> Any: ...
-def state_name(*args: Any, **kwargs: Any) -> Any: ...
-def subdivision_type(*args: Any, **kwargs: Any) -> Any: ...
-def indent(*args: Any, **kwargs: Any) -> Any: ...
-def raw(*args: Any, **kwargs: Any) -> Any: ...
-def fix_punctuation(*args: Any, **kwargs: Any) -> Any: ...
-def set_progress(*args: Any, **kwargs: Any) -> Any: ...
-def get_progress(*args: Any, **kwargs: Any) -> Any: ...
-def referring_url(*args: Any, **kwargs: Any) -> Any: ...
+def states_list(country_code: Any = ..., abbreviate: Any = ...) -> Any:
+    """
+    Return a dictionary of state or subdivision abbreviations to full names.
+
+    Returns the first-level subdivisions of the given country, sorted by name,
+    suitable for use in a multiple-choice field.
+
+    Args:
+        country_code (str, optional): A two-letter ISO 3166-1 alpha-2 country
+            code. Defaults to the current country as returned by ``get_country()``.
+        abbreviate (bool, optional): If True, both keys and values will be the
+            abbreviated subdivision code. Defaults to False.
+
+    Returns:
+        dict: A dictionary mapping subdivision abbreviations to full names,
+            or abbreviations to abbreviations if ``abbreviate=True``.
+    """
+
+def state_name(state_code: Any, country_code: Any = ...) -> Any:
+    """
+    Return the full name of a U.S. state or country subdivision given its abbreviation.
+
+    Args:
+        state_code (str): The abbreviated code for the state or subdivision
+            (e.g., ``'NY'`` for New York).
+        country_code (str, optional): A two-letter ISO 3166-1 alpha-2 country
+            code. Defaults to the current country as returned by ``get_country()``.
+
+    Returns:
+        str: The full name of the state or subdivision, passed through ``word()``
+            for translation. Returns the original ``state_code`` if not found.
+    """
+
+def subdivision_type(country_code: Any) -> Any:
+    """
+    Return the name of the primary subdivision type for the given country.
+
+    For example, returns ``'State'`` for ``'US'``, ``'Province'`` for ``'CA'``.
+    Returns None if the country has no subdivisions.
+
+    Args:
+        country_code (str): A two-letter ISO 3166-1 alpha-2 country code.
+
+    Returns:
+        str: The name of the most common first-level subdivision type, or None
+            if the country has no subdivisions.
+    """
+
+def indent(text: Any, by: Any = ...) -> Any:
+    """
+    Indent each line of the text by a number of spaces.
+
+    Useful when embedding a paragraph or table inside a Markdown bulleted
+    list to keep the content associated with the list item.
+
+    Args:
+        text (str): The text to indent.
+        by (int, optional): Number of spaces to add at the start of each
+            line. Defaults to ``4``.
+
+    Returns:
+        str: The text with each line prefixed by the specified number of
+            spaces.
+    """
+
+def raw(val: Any) -> Any:
+    """
+    Pass a value as-is to a DOCX template without converting it to text.
+
+    Wraps the value so that Jinja2 template code can use it directly,
+    for example as a list or other Python object rather than a string.
+
+    Args:
+        val: The value to pass through without text conversion.
+
+    Returns:
+        RawValue: A wrapper object containing the original value.
+    """
+
+def fix_punctuation(text: Any, mark: Any = ..., other_marks: Any = ...) -> Any:
+    """
+    Ensure the text ends with a punctuation mark, adding one if necessary.
+
+    Args:
+        text (str): The text to check.
+        mark (str, optional): The punctuation mark to append if none is
+            present. Defaults to ``'.'``.
+        other_marks (list, optional): A list of punctuation marks that are
+            considered acceptable endings. Defaults to ``['.', '?', '!']``.
+
+    Returns:
+        str: The text, possibly with a punctuation mark appended.
+    """
+
+def set_progress(number: Any) -> Any:
+    """
+    Set the position of the interview progress meter.
+
+    Args:
+        number (int or float): The progress value to display. Pass None to
+            hide the progress meter.
+    """
+
+def get_progress() -> Any:
+    """
+    Return the current value of the interview progress meter.
+
+    Returns:
+        int or float: The current progress value.
+    """
+
+def referring_url(default: Any = ..., current: Any = ...) -> Any:
+    """
+    Return the URL that the user was visiting when the interview session was created.
+
+    Retrieves the HTTP Referer URL recorded when the session started.  If
+    the URL is unavailable (e.g., the user typed the URL directly), returns
+    the ``default`` value or the ``exitpage`` configuration setting.
+
+    Args:
+        default (optional): Value to return if the referring URL is not
+            available. If ``None``, falls back to the ``exitpage``
+            configuration setting. Defaults to ``None``.
+        current (bool, optional): If ``True``, returns the Referer of the
+            current request instead of the session-start Referer. Defaults
+            to ``False``.
+
+    Returns:
+        str: The referring URL, the ``default`` value, or the ``exitpage``
+            URL.
+    """
+
 def run_python_module(module: Any, arguments: Any = ...) -> Any:
     """
     Run a Python module as a subprocess and return its output.
@@ -4898,15 +6015,158 @@ def run_python_module(module: Any, arguments: Any = ...) -> Any:
         DAError: If ``arguments`` is not a list.
     """
 
-def undefine(*args: Any, **kwargs: Any) -> Any: ...
-def invalidate(*args: Any, **kwargs: Any) -> Any: ...
-def dispatch(*args: Any, **kwargs: Any) -> Any: ...
-def yesno(*args: Any, **kwargs: Any) -> Any: ...
-def noyes(*args: Any, **kwargs: Any) -> Any: ...
-def split(*args: Any, **kwargs: Any) -> Any: ...
-def showif(*args: Any, **kwargs: Any) -> Any: ...
-def showifdef(*args: Any, **kwargs: Any) -> Any: ...
-def phone_number_part(*args: Any, **kwargs: Any) -> Any: ...
+def undefine(*pargs: Any, invalidate: Any = ...) -> Any:
+    """
+    Delete one or more interview variables, making them undefined.
+
+    If a variable is not defined, this function does nothing (no error is
+    raised).  Multiple variable names can be passed at once.
+
+    Args:
+        *pargs: Variable name strings to undefine.
+        invalidate (bool, optional): Internal flag; when ``True``, also
+            saves the current value for use as a default. Use
+            :func:`invalidate` instead of setting this directly. Defaults
+            to ``False``.
+    """
+
+def invalidate(*pargs: Any) -> Any:
+    """
+    Make one or more variables undefined while remembering their prior values as defaults.
+
+    Like :func:`undefine`, but also stores the current value so that it is
+    offered as a default when the question is re-asked.
+
+    Args:
+        *pargs: Variable name strings to invalidate.
+    """
+
+def dispatch(var: Any) -> Any:
+    """
+    Present a nested menu driven by the value of a variable.
+
+    Repeatedly evaluates the variable named by ``var``.  When the variable
+    is set to the name of another variable, that variable is evaluated and
+    then undefined, allowing the user to visit sub-menus or pages.  The
+    loop ends when the variable is set to ``None``.
+
+    Args:
+        var (str): The name of the variable that controls the menu
+            selection.
+
+    Returns:
+        bool: Always ``True``.
+    """
+
+def yesno(the_value: Any, invert: Any = ...) -> Any:
+    """
+    Return ``'Yes'`` or ``'No'`` based on the truth value of the argument.
+
+    Useful for populating PDF checkbox fields that expect ``'Yes'`` or
+    ``'No'`` strings.
+
+    Args:
+        the_value: The value to evaluate.
+        invert (bool, optional): If ``True``, returns ``'No'`` for truthy
+            values and ``'Yes'`` for falsy values. Defaults to ``False``.
+
+    Returns:
+        str: ``'Yes'`` or ``'No'``, or ``''`` if the value is empty.
+    """
+
+def noyes(the_value: Any, invert: Any = ...) -> Any:
+    """
+    Return ``'No'`` or ``'Yes'`` based on the truth value of the argument.
+
+    The inverse of :func:`yesno`: returns ``'No'`` for truthy values and
+    ``'Yes'`` for falsy values.  Useful for populating PDF checkbox fields.
+
+    Args:
+        the_value: The value to evaluate.
+        invert (bool, optional): If ``True``, reverses the output (same
+            behavior as :func:`yesno`). Defaults to ``False``.
+
+    Returns:
+        str: ``'No'`` or ``'Yes'``, or ``''`` if the value is empty.
+    """
+
+def split(text: Any, breaks: Any, index: Any) -> Any:
+    """
+    Split text into character-length segments at word boundaries and return one segment.
+
+    Useful for filling in PDF form fields when a single phrase must be
+    distributed across multiple fields.  Splits on word breaks where possible.
+
+    Args:
+        text (str): The phrase to split.
+        breaks (int or list): Maximum character length of each segment.
+            A single integer splits into two parts; a list of integers
+            splits into ``len(breaks) + 1`` parts.
+        index (int or str): The zero-based index of the segment to return,
+            or ``'all'`` to return a list of all segments.
+
+    Returns:
+        str or list: The requested segment string, ``''`` if the index is
+            out of range, or a list of all segments when ``index='all'``.
+    """
+
+def showif(var: Any, condition: Any, alternative: Any = ...) -> Any:
+    """
+    Return the value of a variable if a condition is true, otherwise return alternative text.
+
+    The variable name is only evaluated when the condition is true, preventing
+    unnecessary question-asking.
+
+    Args:
+        var (str): The name of the variable whose value to return.
+        condition: A condition that is evaluated to decide whether to return
+            the variable's value.
+        alternative (optional): The value to return when the condition is
+            false. Defaults to ``''``.
+
+    Returns:
+        The value of the variable if the condition is true, otherwise
+            ``alternative``.
+    """
+
+def showifdef(var: str, alternative: Any = ..., prior: Any = ...) -> Any:
+    """
+    Return the value of a variable if it is defined, otherwise return alternative text.
+
+    Args:
+        var (str): The name of the variable whose value to return.
+        alternative (optional): The value to return when the variable is
+            not defined. Defaults to ``''``.
+        prior (bool, optional): If ``True``, on screens loaded after the
+            user pressed the Back button, also check the previous set of
+            interview answers. Defaults to ``False``.
+
+    Returns:
+        The value of the variable if it is defined, otherwise
+            ``alternative``.
+    """
+
+def phone_number_part(number: Any, part: Any, country: Any = ...) -> Any:
+    """
+    Return a specific segment of a phone number's national format.
+
+    Splits the nationally formatted phone number on non-digit separators and
+    returns the segment at the given zero-based index.
+
+    Args:
+        number (str): The phone number to parse.
+        part (int): The zero-based index of the segment to return
+            (e.g. ``0`` for area code, ``1`` for exchange, ``2`` for
+            subscriber number).
+        country (str, optional): An ISO 3166-1 alpha-2 country code used
+            to format the number. Defaults to the result of
+            :func:`get_country`.
+
+    Returns:
+        str: The requested segment, or an empty string if parsing fails or
+            the index is out of range.
+    """
+
 def pdf_concatenate(*pargs: Any, **kwargs: Any) -> Any:
     """
     Concatenate PDF files into a single PDF file.
@@ -4930,27 +6190,353 @@ def pdf_concatenate(*pargs: Any, **kwargs: Any) -> Any:
             DAFile.
     """
 
-def set_parts(*args: Any, **kwargs: Any) -> Any: ...
-def log(*args: Any, **kwargs: Any) -> Any: ...
-def encode_name(*args: Any, **kwargs: Any) -> Any: ...
-def decode_name(*args: Any, **kwargs: Any) -> Any: ...
-def interview_list(*args: Any, **kwargs: Any) -> Any: ...
-def interview_menu(*args: Any, **kwargs: Any) -> Any: ...
-def server_capabilities(*args: Any, **kwargs: Any) -> Any: ...
-def session_tags(*args: Any, **kwargs: Any) -> Any: ...
-def include_docx_template(*args: Any, **kwargs: Any) -> Any: ...
-def get_chat_log(*args: Any, **kwargs: Any) -> Any: ...
-def get_user_list(*args: Any, **kwargs: Any) -> Any: ...
-def get_user_info(*args: Any, **kwargs: Any) -> Any: ...
-def set_user_info(*args: Any, **kwargs: Any) -> Any: ...
-def get_user_secret(*args: Any, **kwargs: Any) -> Any: ...
-def create_user(*args: Any, **kwargs: Any) -> Any: ...
-def invite_user(*args: Any, **kwargs: Any) -> Any: ...
-def create_session(*args: Any, **kwargs: Any) -> Any: ...
-def get_session_variables(*args: Any, **kwargs: Any) -> Any: ...
-def set_session_variables(*args: Any, **kwargs: Any) -> Any: ...
-def go_back_in_session(*args: Any, **kwargs: Any) -> Any: ...
-def manage_privileges(*args: Any, **kwargs: Any) -> Any: ...
+def set_parts(**kwargs: Any) -> Any:
+    """
+    Set parts of the page display, such as the title, navigation bar text, and HTML.
+
+    Keyword arguments correspond to page part names. Recognized keywords include
+    ``title``, ``short``, ``tab``, ``subtitle``, ``logo``, ``exit link``,
+    ``exit label``, ``pre``, ``post``, ``submit``, ``continue button label``,
+    ``help label``, ``under``, ``right``, ``footer``, and others.
+    """
+
+def log(the_message: Any, priority: Any = ...) -> Any:
+    """
+    Log a message to the server log, the browser console, or the user's screen.
+
+    Args: the_message (str): The message to log.  priority (str,
+        optional): Destination and style. Use ``'log'`` for the server
+        log, ``'console'`` for the browser console, ``'javascript'``
+        to run the message as JavaScript, ``'aria'`` for a message to
+        users of screen readers, or a Bootstrap alert level
+        (``'success'``, ``'info'``, ``'danger'``, etc.) to show a
+        popup notification. Defaults to ``'log'``.
+    """
+
+def encode_name(var: Any) -> Any:
+    """
+    Return the base64-encoded form of a Python variable name.
+
+    Used internally to represent variable names as HTML input element names.
+
+    Args:
+        var (str): The Python variable name to encode.
+
+    Returns:
+        str: The base64-encoded variable name (without padding ``=`` characters).
+    """
+
+def decode_name(var: Any) -> Any:
+    """
+    Return the plain-text Python variable name from a base64-encoded form.
+
+    The inverse of :func:`encode_name`.
+
+    Args:
+        var (str): A base64-encoded variable name.
+
+    Returns:
+        str: The decoded Python variable name.
+    """
+
+def interview_list(
+    exclude_invalid: Any = ...,
+    action: Any = ...,
+    filename: Any = ...,
+    session: Any = ...,
+    user_id: Any = ...,
+    query: Any = ...,
+    include_dict: Any = ...,
+    delete_shared: Any = ...,
+    next_id: Any = ...,
+) -> Any:
+    """
+    Return information about interview sessions, or perform bulk session operations.
+
+    If the current user is logged in, returns a paginated list of interview
+    session dictionaries. Can also delete sessions.
+
+    Args:
+        exclude_invalid (bool, optional): If ``True``, omit sessions where
+            the interview could not be loaded or decrypted. Defaults to
+            ``True``.
+        action (str, optional): Pass ``'delete_all'`` to delete matching
+            sessions (returns count deleted), or ``'delete'`` to delete a
+            single session specified by ``filename`` and ``session``.
+        filename (str, optional): Limit results to sessions of this
+            interview filename.
+        session (str, optional): Limit results to this session ID.
+        user_id (int or str, optional): User ID to filter by, or ``'all'``
+            for all users. Defaults to the current user.
+        query: An optional query expression for complex filtering.
+        include_dict (bool, optional): If ``True``, include the session
+            dictionary in the results. Defaults to ``True``.
+        delete_shared (bool, optional): When deleting, also delete shared
+            sessions. Defaults to ``False``.
+        next_id (str, optional): Pagination token from a previous call.
+
+    Returns:
+        tuple or int or None: A ``(list, next_id)`` tuple for listing, an
+            integer when deleting, or ``None`` if the user is not logged in.
+    """
+
+def interview_menu(*pargs: Any, **kwargs: Any) -> Any:
+    """
+    Return the list of available interviews shown at the ``/list`` page.
+
+    Returns:
+        list: A list of dictionaries, each describing an interview with
+            keys such as ``title``, ``filename``, ``link``, ``tags``,
+            and ``metadata``.
+    """
+
+def server_capabilities() -> Any:
+    """
+    Return a dictionary of boolean flags indicating what the server supports.
+
+    Keys include ``'sms'``, ``'fax'``, ``'google_login'``, ``'facebook_login'``,
+    ``'auth0_login'``, ``'keycloak_login'``, ``'authentik_login'``,
+    ``'azure_login'``, ``'phone_login'``, ``'voicerss'``, ``'s3'``,
+    ``'azure'``, ``'github'``, ``'pypi'``, ``'googledrive'``, and
+    ``'google_maps'``.
+
+    Returns:
+        dict: A dictionary mapping capability names to True/False values.
+    """
+
+def session_tags() -> Any:
+    """
+    Return the set of tags associated with the current interview session.
+
+    The tags are initialized from the ``tags`` list in any ``metadata`` blocks
+    and can be modified using the returned set object.
+
+    Returns:
+        DATagsSet: A set-like object containing the current session tags.
+    """
+
+def include_docx_template(template_file: Any, **kwargs: Any) -> Any:
+    """Include the contents of one docx file inside another docx file."""
+
+def get_chat_log(utc: Any = ..., timezone: Any = ...) -> Any:
+    """
+    Return the messages in the chat log of the current interview session.
+
+    Args:
+        utc (bool, optional): If True, return times in UTC. Defaults to False.
+        timezone (str, optional): Timezone name to use for timestamps (e.g.,
+            ``'America/New_York'``). Defaults to None.
+
+    Returns:
+        list: A list of chat messages for the current interview session.
+    """
+
+def get_user_list(include_inactive: Any = ..., next_id: Any = ...) -> Any:
+    """
+    Return a paginated list of registered users on the server.
+
+    Requires ``admin``, ``advocate``, or the ``access_user_info`` permission.
+
+    Args:
+        include_inactive (bool, optional): If ``True``, include inactive
+            users in the results. Defaults to ``False``.
+        next_id (str, optional): Pagination token from a previous call.
+
+    Returns:
+        tuple or None: A ``(list, next_id)`` tuple where the list contains
+            user-info dictionaries, or ``None`` if the user is not logged in.
+    """
+
+def get_user_info(user_id: Any = ..., email: Any = ...) -> Any:
+    """
+    Return profile information for a user.
+
+    With no arguments, returns information about the currently logged-in
+    user.  To look up another user, provide their ``user_id`` or ``email``.
+    Requires the user to be logged in; admin/advocate or ``access_user_info``
+    permission is required to look up other users.
+
+    Args:
+        user_id (int, optional): The user ID of the user to look up.
+        email (str, optional): The e-mail address of the user to look up.
+
+    Returns:
+        dict or None: A dictionary of user profile information, or ``None``
+            if no user is found.
+    """
+
+def set_user_info(**kwargs: Any) -> Any:
+    """
+    Write information to a user's profile.
+
+    Updates profile fields for the current user, or for another user when
+    ``user_id`` or ``email`` is provided.  Accepted keyword parameters
+    include ``first_name``, ``last_name``, ``country``, ``language``,
+    ``organization``, ``timezone``, ``password``, ``active``,
+    ``privileges``, and others.  Requires the user to be logged in.
+
+    Args:
+        **kwargs: Profile fields to update.  Use ``user_id`` or ``email``
+            to target a specific user.
+    """
+
+def get_user_secret(username: Any, password: Any) -> Any:
+    """
+    Return the decryption key for a user account if the credentials are valid.
+
+    Used to obtain the encryption key required for :func:`get_session_variables`
+    and :func:`set_session_variables` when the target interview uses
+    server-side encryption.
+
+    Args:
+        username (str): The user's e-mail address.
+        password (str): The user's password.
+
+    Returns:
+        str or None: The decryption key string if the credentials are valid,
+            otherwise ``None``.
+    """
+
+def create_user(
+    email: Any, password: Any, privileges: Any = ..., info: Any = ...
+) -> Any:
+    """
+    Create a new user account on the server.
+
+    Requires ``admin`` privileges or the ``create_user`` permission.
+
+    Args:
+        email (str): The e-mail address for the new account.
+        password (str): The password for the new account.
+        privileges (str or list, optional): A privilege name or list of
+            privilege names to assign to the new user.
+        info (dict, optional): Additional profile information such as
+            ``first_name``, ``last_name``, ``country``, etc.
+
+    Returns:
+        int: The user ID of the newly created account.
+    """
+
+def invite_user(email_address: Any, privilege: Any = ..., send: Any = ...) -> Any:
+    """
+    Create an invitation for a user to register an account.
+
+    Generates a registration token for the given e-mail address.  Requires
+    ``admin`` privileges or the ``create_user`` permission.
+
+    Args:
+        email_address (str): The e-mail address to invite.
+        privilege (str, optional): A privilege to assign when the user
+            registers. Defaults to the ordinary user privilege.
+        send (bool, optional): If ``True`` (default), sends an invitation
+            e-mail and returns ``None``.  If ``False``, returns the
+            registration URL instead.
+
+    Returns:
+        str or None: The registration URL when ``send=False``, otherwise
+            ``None``.
+    """
+
+def create_session(yaml_filename: Any, secret: Any = ..., url_args: Any = ...) -> Any:
+    """
+    Create a new interview session and return its session ID.
+
+    Args:
+        yaml_filename (str): The interview filename (e.g.
+            ``'docassemble.demo:data/questions/questions.yml'``).
+        secret (str, optional): The encryption key for the session. If
+            not provided, the current user's key is used.
+        url_args (dict, optional): URL arguments to make available in
+            the new session via ``url_args``.
+
+    Returns:
+        str: The session ID of the newly created session.
+    """
+
+def get_session_variables(
+    yaml_filename: Any, session_id: Any, secret: Any = ..., simplify: Any = ...
+) -> Any:
+    """
+    Return the interview dictionary for the specified session.
+
+    Cannot be used to retrieve variables from the current session.
+
+    Args:
+        yaml_filename (str): The interview filename.
+        session_id (str): The session ID.
+        secret (str, optional): The encryption key for decrypting the
+            session. Uses the current user's key if not provided.
+        simplify (bool, optional): If ``True``, returns a simplified
+            JSON-serializable dictionary. Defaults to ``True``.
+
+    Returns:
+        dict: The interview session dictionary.
+    """
+
+def set_session_variables(
+    yaml_filename: Any,
+    session_id: Any,
+    variables: Any,
+    secret: Any = ...,
+    question_name: Any = ...,
+    overwrite: Any = ...,
+    process_objects: Any = ...,
+    delete: Any = ...,
+) -> Any:
+    """
+    Set variables in the interview dictionary of another session.
+
+    Cannot be used to modify the current session.
+
+    Args:
+        yaml_filename (str): The interview filename.
+        session_id (str): The session ID.
+        variables (dict): A dictionary mapping variable name strings to
+            their new values.
+        secret (str, optional): The encryption key for the session.
+        question_name (str, optional): The ID of a mandatory question to
+            mark as answered.
+        overwrite (bool, optional): If ``True``, overwrites the previous
+            step instead of creating a new one. Defaults to ``False``.
+        process_objects (bool, optional): If ``True``, treats the
+            dictionary as a serializable representation of docassemble
+            objects. Defaults to ``False``.
+        delete (str or list, optional): Variable name(s) to undefine in
+            the session.
+    """
+
+def go_back_in_session(yaml_filename: Any, session_id: Any, secret: Any = ...) -> Any:
+    """
+    Go back one step in a different interview session.
+
+    Has the same effect as the user clicking the Back button in that session.
+    Cannot be used on the current session.
+
+    Args:
+        yaml_filename (str): The interview filename.
+        session_id (str): The session ID.
+        secret (str, optional): The encryption key for the session.
+    """
+
+def manage_privileges(*pargs: Any) -> Any:
+    """
+    List, add, remove, or inspect privilege types on the system.
+
+    Requires ``admin`` privileges or a custom privilege with the appropriate
+    permissions.
+
+    Args:
+        *pargs: The first argument is the command (``'list'``, ``'add'``,
+            ``'remove'``, or ``'inspect'``).  ``'add'`` and ``'remove'``
+            take one or more privilege name strings as additional arguments.
+            ``'inspect'`` takes a single privilege name.
+
+    Returns:
+        list or bool or None: The list of privileges for ``'list'``,
+            permission details for ``'inspect'``, ``True`` for successful
+            ``'add'``/``'remove'``, or ``None`` if not authenticated.
+    """
+
 def start_time(timezone: Any = ...) -> Any:
     """
     Return the time the current interview session was started.
@@ -4993,12 +6579,63 @@ def validation_error(the_message: Any, field: Any = ...) -> Any:
         DAValidationError: Always raised with the given message and field.
     """
 
-DAValidationError: Any
+class DAValidationError(Exception):
+    """This is an Exception object that is used when raising an exception inside input validation code."""
+    def __init__(self, *pargs: Any, field: Any = ...) -> Any: ...
 
-def redact(*args: Any, **kwargs: Any) -> Any: ...
-def forget_result_of(*args: Any, **kwargs: Any) -> Any: ...
-def re_run_logic(*args: Any, **kwargs: Any) -> Any: ...
-def reconsider(*args: Any, **kwargs: Any) -> Any: ...
+def redact(text: Any) -> Any:
+    """
+    Return a redacted version of the text for use in documents.
+
+    Replaces the text with a redaction mark unless redaction has been
+    disabled for the current document (e.g., via ``redact: False``).
+
+    Args:
+        text (str): The text to potentially redact.
+
+    Returns:
+        str: The original text if redaction is disabled, or a redacted
+            version (masking characters appropriate for the output format)
+            if redaction is enabled.
+    """
+
+def forget_result_of(*pargs: Any) -> Any:
+    """
+    Reset the result of one or more blocks so they will run again.
+
+    Used to re-ask questions with embedded blocks, or to re-run mandatory
+    code blocks, by clearing the record of whether those blocks have been
+    completed.
+
+    Args:
+        *pargs: The ``id`` strings of the blocks whose results should be
+            forgotten.
+    """
+
+def re_run_logic() -> Any:
+    """
+    Stop execution and re-evaluate all initial and mandatory blocks from the beginning.
+
+    Raises a ``ForcedReRun`` exception so that docassemble restarts the
+    evaluation of interview logic.  Useful after making variable changes that
+    should cause earlier blocks to run again.  Take care to avoid infinite
+    loops.
+    """
+
+def reconsider(*pargs: Any, evaluate: Any = ...) -> Any:
+    """
+    Undefine and re-evaluate one or more variables, ensuring fresh values.
+
+    Each variable is undefined and then immediately re-sought.  A variable
+    is only reconsidered once per page load, even if called multiple times.
+
+    Args:
+        *pargs: Variable name strings to reconsider.
+        evaluate (bool, optional): If ``True``, resolves alias variable
+            names to their intrinsic names before reconsidering. Defaults
+            to ``False``.
+    """
+
 def action_button_html(
     url: Any,
     icon: Any = ...,
@@ -5089,10 +6726,49 @@ def overlay_pdf(
             DAFile.
     """
 
-def get_question_data(*args: Any, **kwargs: Any) -> Any: ...
-def set_title(*args: Any, **kwargs: Any) -> Any: ...
-def set_save_status(*args: Any, **kwargs: Any) -> Any: ...
-def single_to_double_newlines(*args: Any, **kwargs: Any) -> Any: ...
+def get_question_data(yaml_filename: Any, session_id: Any, secret: Any = ...) -> Any:
+    """
+    Return data about the current question for the specified interview session.
+
+    Cannot be used on the current session.
+
+    Args:
+        yaml_filename (str): The interview filename.
+        session_id (str): The session ID.
+        secret (str, optional): The encryption key for decrypting the
+            session. Uses the current user's key if not provided.
+
+    Returns:
+        dict: A dictionary containing data about the current question.
+    """
+
+def set_title(**kwargs: Any) -> Any:
+    """Set parts of the page display (deprecated; use ``set_parts()`` instead)."""
+
+def set_save_status(status: Any) -> Any:
+    """
+    Control whether the current interview logic processing creates a new step.
+
+    Args:
+        status (str): One of ``'new'`` (create a new step, the default),
+            ``'overwrite'`` (overwrite the current step), or ``'ignore'``
+            (do not save a new step at all).
+    """
+
+def single_to_double_newlines(text: Any) -> Any:
+    """
+    Convert single newlines to double newlines so each line break becomes a paragraph break.
+
+    Useful when user-supplied text uses single newlines as paragraph
+    separators, but the Markdown renderer requires double newlines.
+
+    Args:
+        text (str): The text to convert.
+
+    Returns:
+        str: The text with each sequence of newline characters replaced by
+            two newlines.
+    """
 
 class RelationshipTree(DAObject):
     """
@@ -5221,15 +6897,23 @@ class DAOAuth(DAObject):
     Attributes:
         url_args (dict): URL query parameters received from the OAuth2
             callback (must be passed as a keyword argument at construction).
+        extra_auth_args (dict): Additional keyword arguments to pass to the
+            OAuth authorization URL.
+        url_style_short (bool): If true, use the short interview URL style for
+            OAuth redirect URIs. Defaults to false.
     """
     def init(self, *pargs: Any, **kwargs: Any) -> Any: ...
     def _get_flow(self) -> Any: ...
     def _setup(self) -> Any: ...
     def _get_redis_key(self) -> Any: ...
     def _get_redis_cred_storage(self) -> Any: ...
+    def _credentials_are_authorized(self, credentials: Any) -> Any: ...
+    def _save_credentials(self, storage: Any, credentials: Any) -> Any: ...
+    def _validate_extra_auth_args(self) -> Any: ...
+    def _get_stored_credentials(self, refresh: Any = ...) -> Any: ...
     def _get_random_unique_id(self) -> Any: ...
     def get_credentials(self) -> Any:
-        """Returns the stored credentials."""
+        """Returns the stored credentials, refreshing them when possible."""
     def delete_credentials(self) -> Any:
         """Deletes the stored credentials."""
     def get_http(self) -> Any:
@@ -5356,7 +7040,21 @@ def get_status(setting: Any) -> Any:
         object or None: The stored value, or None if the key does not exist.
     """
 
-def verbatim(*args: Any, **kwargs: Any) -> Any: ...
+def verbatim(text: Any) -> Any:
+    """
+    Return the text with special formatting characters escaped for the current output context.
+
+    Prevents Markdown, HTML, or LaTeX characters in user-supplied input from
+    being interpreted as formatting codes when rendered on screen or in a
+    document.
+
+    Args:
+        text (str): The text to escape.
+
+    Returns:
+        str: The text with formatting characters escaped appropriately for
+            the current output context (Markdown, HTML, DOCX, or LaTeX).
+    """
 
 add_separators: Any
 
@@ -5654,7 +7352,8 @@ class DAWeb(DAObject):
                 ``on_success`` value.
         """
 
-DAWebError: Any
+class DAWebError(Exception):
+    def __init__(self, **kwargs: Any) -> Any: ...
 
 json: Any
 
@@ -5737,7 +7436,28 @@ def docx_concatenate(*pargs: Any, **kwargs: Any) -> Any:
             DAFile.
     """
 
-def store_variables_snapshot(*args: Any, **kwargs: Any) -> Any: ...
+def store_variables_snapshot(
+    data: Any = ..., include_internal: Any = ..., key: Any = ..., persistent: Any = ...
+) -> Any:
+    """
+    Store a snapshot of the interview answers in unencrypted JSON format.
+
+    Writes the current interview variables (or provided ``data``) to the
+    database in plain JSON so they can be retrieved later without the user's
+    encryption key.
+
+    Args:
+        data (optional): Data to store instead of the current interview
+            variables. Defaults to ``None`` (uses current interview
+            variables).
+        include_internal (bool, optional): If ``True``, includes
+            ``_internal`` variables in the snapshot. Defaults to ``False``.
+        key (str, optional): A tag string to associate with the snapshot.
+            Defaults to ``None``.
+        persistent (bool, optional): If ``True``, the snapshot persists
+            after the session ends. Defaults to ``False``.
+    """
+
 def stash_data(data: Any, expire: Any = ...) -> Any:
     """
     Store data in encrypted form and return a retrieval key and secret.
@@ -5772,7 +7492,18 @@ def retrieve_stashed_data(
         object: The original stashed Python object, or None if not found.
     """
 
-def update_terms(*args: Any, **kwargs: Any) -> Any: ...
+def update_terms(dictionary: Any, auto: Any = ..., language: Any = ...) -> Any:
+    """
+    Define or override interview-wide terms or auto terms programmatically.
+
+    Args:
+        dictionary (dict or list): A dictionary mapping term strings to their
+            definitions, or a list of single-key dictionaries.
+        auto (bool, optional): If True, update ``auto terms`` instead of
+            ``terms``. Defaults to False.
+        language (str, optional): The language code for which to set the terms.
+            Use ``'*'`` for the default language. Defaults to ``'*'``.
+    """
 
 chain: Any
 
@@ -5817,8 +7548,36 @@ class DABreadCrumbs(DAObject):
             str: HTML ``<li>`` element for the breadcrumb.
         """
 
-def set_variables(*args: Any, **kwargs: Any) -> Any: ...
-def language_name(*args: Any, **kwargs: Any) -> Any: ...
+def set_variables(variables: Any, process_objects: Any = ...) -> Any:
+    """
+    Update the current interview answers using a dictionary of variable names and values.
+
+    Similar to calling :func:`define` repeatedly, but accepts a dictionary.
+
+    Args:
+        variables (dict): A dictionary mapping variable name strings to
+            their new values.
+        process_objects (bool, optional): If ``True``, converts the
+            dictionary from docassemble's serializable object representation
+            (e.g., from ``.as_serializable()``) into actual Python objects.
+            Defaults to ``False``.
+    """
+
+def language_name(language_code: Any) -> Any:
+    """
+    Return the full name of a language given its ISO-639-1 or ISO-639-3 code.
+
+    The language name is passed through the ``word()`` function for translation.
+    If the language cannot be found, the original code is returned (also via
+    ``word()``).
+
+    Args:
+        language_code (str): A two-letter ISO-639-1 code (e.g., ``'en'``) or
+            three-letter ISO-639-3 code (e.g., ``'eng'``).
+
+    Returns:
+        str: The full name of the language (e.g., ``'English'``).
+    """
 
 DA: Any
 
@@ -5868,7 +7627,41 @@ class DAGlobal(DAObject):
     def delete(self) -> Any:
         """Delete all data from global storage and undefine all object attributes."""
 
-def run_action_in_session(*args: Any, **kwargs: Any) -> Any: ...
+def run_action_in_session(
+    yaml_filename: Any,
+    session_id: Any,
+    action: Any,
+    arguments: Any = ...,
+    secret: Any = ...,
+    persistent: Any = ...,
+    overwrite: Any = ...,
+    read_only: Any = ...,
+) -> Any:
+    """
+    Run an action in a different interview session.
+
+    Cannot be used on the current session.
+
+    Args:
+        yaml_filename (str): The interview filename.
+        session_id (str): The session ID of the target session.
+        action (str): The name of the action (event) to run.
+        arguments (dict, optional): Arguments to pass to the action.
+        secret (str, optional): The encryption key for the session.
+        persistent (bool, optional): If ``True``, the action can ask
+            questions. Defaults to ``False``.
+        overwrite (bool, optional): If ``True``, overwrites the previous
+            step. Defaults to ``False``.
+        read_only (bool, optional): If ``True``, the session is not saved
+            after the action. Defaults to ``False``.
+
+    Returns:
+        bool: ``True`` on success.
+
+    Raises:
+        DAError: If the action fails or targets the current session.
+    """
+
 def transform_json_variables(obj: Any) -> Any:
     """
     Transform an object's docassemble variables into a JSON-serializable form.

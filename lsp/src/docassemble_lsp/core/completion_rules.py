@@ -682,6 +682,15 @@ def _build_registry() -> SchemaMetadata:
                 "Often used for contextual help or sidebars."
             ),
         ),
+        "submit": _rule(
+            "submit",
+            value_types=("string",),
+            display_value_types=_MARKDOWN_STRING_DISPLAY_TYPES,
+            description=(
+                "Text displayed above the Continue/Submit buttons on a question screen, "
+                "overriding the interview's default 'submit' screen part."
+            ),
+        ),
         "field": _rule(
             "field",
             value_types=("string",),
@@ -3507,7 +3516,14 @@ def _build_registry() -> SchemaMetadata:
             display_value_types=_TEMPLATE_STRING_DISPLAY_TYPES,
         ),
         _rules(
-            ("content", "checkbox export value", "hyperlink style", "rendering font"),
+            (
+                "content",
+                "checkbox export value",
+                "hyperlink style",
+                "rendering font",
+                "flattened checkbox label",
+                "flattened checkbox unselected label",
+            ),
             value_types=("string",),
             display_value_types=_TEMPLATE_STRING_DISPLAY_TYPES,
         ),
@@ -3640,6 +3656,24 @@ def _build_registry() -> SchemaMetadata:
                 value_types=("string",),
                 display_value_types=_TEMPLATE_STRING_DISPLAY_TYPES,
                 description="Font used for rendering text in the generated document.",
+            ),
+            "flattened checkbox label": _rule(
+                "flattened checkbox label",
+                value_types=("string",),
+                display_value_types=_TEMPLATE_STRING_DISPLAY_TYPES,
+                description=(
+                    "Accessible text label used for selected checkboxes when flattening "
+                    "a PDF template (when editable is False). Supports Mako."
+                ),
+            ),
+            "flattened checkbox unselected label": _rule(
+                "flattened checkbox unselected label",
+                value_types=("string",),
+                display_value_types=_TEMPLATE_STRING_DISPLAY_TYPES,
+                description=(
+                    "Accessible text label used for unselected checkboxes when flattening "
+                    "a PDF template (when editable is False). Supports Mako."
+                ),
             ),
             "initial yaml": _rule(
                 "initial yaml",

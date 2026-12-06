@@ -148,7 +148,8 @@ class _IgnoreUnknownCancelFilter(logging.Filter):
     completed or is queued; the warning is noise and cancellation semantics
     are unaffected. Upstream issue (open as of 2026):
     https://github.com/openlawlibrary/pygls/issues/517
-    Re-evaluate on the next pygls upgrade; remove the filter if upstream fixes it.
+    Re-verified on pygls 3.0.0: pygls.protocol.json_rpc still emits this
+    warning; re-evaluate on future pygls upgrades and remove if fixed upstream.
     """
 
     def filter(self, record: logging.LogRecord) -> bool:

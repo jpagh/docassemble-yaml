@@ -9,9 +9,15 @@ from docassemble_lsp.core.line_helpers import (
     _is_internal_metadata_key,
     _lc_key_line,
     _lc_line,
+    _relative_value_line,
 )
 from docassemble_lsp.core.messages import MessageCode
-from docassemble_lsp.core.validation.fields import _seq_item_line
+from docassemble_lsp.core.validation.fields import (
+    MakoText,
+    _contains_mako_syntax,
+    _normalize_validator_error,
+    _seq_item_line,
+)
 
 
 class AttachmentBlockDirective:
@@ -175,3 +181,32 @@ class AttachmentBlockDirective:
                         _lc_key_line(item, "valid formats"),
                     )
                 )
+
+        # Docassemble lowercases attachment keys into a dict so the last
+        # casing variant wins when multiple spellings are present.
+        checkbox_labels: dict[str, tuple[str, object]] = {}
+        for raw_key, raw_value in item.items():
+            if not isinstance(raw_key, str) or _is_internal_metadata_key(raw_key):
+                continue
+            lower_key = raw_key.lower()
+            if lower_key in (
+                "flattened checkbox label",
+                "flattened checkbox unselected label",
+            ):
+                checkbox_labels[lower_key] = (raw_key, raw_value)
+
+        for lower_key, (raw_key, raw_value) in checkbox_labels.items():
+            if raw_value is None:
+                continue
+            label_text = str(raw_value)
+            if _contains_mako_syntax(label_text):
+                the_mako = MakoText(label_text)
+                for err in the_mako.errors:
+                    err_msg, err_line, err_code = _normalize_validator_error(err)
+                    self.errors.append(
+                        (
+                            f"{lower_key} value has {err_msg}",
+                            _relative_value_line(item, raw_key, err_line),
+                            err_code,
+                        )
+                    )

@@ -37,6 +37,10 @@ _UNRESOLVED_INCLUDE_SENTINEL = "__docassemble_lsp_unresolved_include__"
 #: two unknown values can never be mistaken for each other or for a value
 #: the author wrote.
 _UNKNOWN_VALUE_PREFIX = "__docassemble_lsp_unknown_"
+# Deliberately prefix-only so interpolated names like `{{ prefix }}_field`
+# (rendered as `__docassemble_lsp_unknown_1___field`) stay exempt from the
+# dunder check while author-written dunders like `__secret_{{ x }}` do not.
+_PLACEHOLDER_IDENTIFIER_RE = re.compile(rf"^{re.escape(_UNKNOWN_VALUE_PREFIX)}\d+__")
 
 #: Name of the internal function wrapped around template expressions of
 #: ``{% include %}`` tags so each include site can resolve itself at render
@@ -128,6 +132,11 @@ def contains_placeholder(content: object) -> bool:
     contain a placeholder.
     """
     return isinstance(content, str) and _UNKNOWN_VALUE_PREFIX in content
+
+
+def is_placeholder_identifier(name: str) -> bool:
+    """Return True when ``name`` begins with a generated Jinja placeholder token."""
+    return bool(_PLACEHOLDER_IDENTIFIER_RE.match(name))
 
 
 @dataclass(frozen=True, slots=True)

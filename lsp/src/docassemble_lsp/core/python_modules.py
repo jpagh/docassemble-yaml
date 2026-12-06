@@ -245,6 +245,39 @@ def resolve_python_module_path(
     ).path
 
 
+_METHOD_WRAPPER_NAMES = frozenset({"classmethod", "staticmethod", "property"})
+
+
+def _wrapped_method_name(expr: ast.expr | None) -> str | None:
+    """Return the referenced method name for ``name`` or ``classmethod(name)``-style wrappers."""
+    if expr is None:
+        return None
+    if isinstance(expr, ast.Name):
+        return expr.id
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id in _METHOD_WRAPPER_NAMES
+        and expr.args
+    ):
+        return _wrapped_method_name(expr.args[0])
+    return None
+
+
+def _is_property_accessor_decorator(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> bool:
+    for decorator in node.decorator_list:
+        if (
+            isinstance(decorator, ast.Attribute)
+            and decorator.attr in {"setter", "deleter"}
+            and isinstance(decorator.value, ast.Name)
+            and decorator.value.id == node.name
+        ):
+            return True
+    return False
+
+
 def _base_names(node: ast.ClassDef) -> tuple[str, ...]:
     """Return bare base-class names, resolving attribute chains to their final component."""
     names: list[str] = []
@@ -468,11 +501,38 @@ def load_python_module_index(
         if isinstance(node, ast.ClassDef):
             methods: dict[str, DefinitionTarget] = {}
             for child in node.body:
-                if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-                target = _python_definition_target(module_path, lines, child)
-                if target is not None:
-                    methods[child.name] = target
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if child.name in methods and _is_property_accessor_decorator(child):
+                        continue
+                    target = _python_definition_target(module_path, lines, child)
+                    if target is not None:
+                        methods[child.name] = target
+                elif isinstance(child, ast.Assign):
+                    wrapped_name = _wrapped_method_name(child.value)
+                    aliased_target = (
+                        methods.get(wrapped_name) if wrapped_name is not None else None
+                    )
+                    for assign_target in child.targets:
+                        if isinstance(assign_target, ast.Name):
+                            if aliased_target is not None:
+                                methods[assign_target.id] = aliased_target
+                            else:
+                                methods.pop(assign_target.id, None)
+                elif isinstance(child, ast.AnnAssign) and isinstance(
+                    child.target, ast.Name
+                ):
+                    wrapped_name = _wrapped_method_name(child.value)
+                    aliased_target = (
+                        methods.get(wrapped_name) if wrapped_name is not None else None
+                    )
+                    if aliased_target is not None:
+                        methods[child.target.id] = aliased_target
+                    elif child.value is not None:
+                        methods.pop(child.target.id, None)
+                elif isinstance(child, ast.Delete):
+                    for del_target in child.targets:
+                        if isinstance(del_target, ast.Name):
+                            methods.pop(del_target.id, None)
 
             target = _python_definition_target(module_path, lines, node)
             if target is not None:

@@ -466,6 +466,7 @@ def find_errors_from_string(
     line_number = 1
     section_index = 0
     seen_block_ids: dict[str, int] = {}
+    seen_defs_have_mako: dict[str, bool] = {}
 
     file_wide_tagged_pdf = _detect_file_wide_tagged_pdf(full_content)
     accessibility_opts = dataclasses.replace(
@@ -698,6 +699,18 @@ def find_errors_from_string(
 
         has_def = "def" in doc_keys_lower
         has_mako = "mako" in doc_keys_lower
+        if has_def and has_mako:
+            def_name = doc.get(doc_keys_lower["def"])
+            mako_val = doc.get(doc_keys_lower["mako"])
+            if isinstance(def_name, str):
+                mako_items = mako_val if isinstance(mako_val, list) else [mako_val]
+                if any(
+                    isinstance(item, str) and _contains_mako_syntax(item)
+                    for item in mako_items
+                ):
+                    seen_defs_have_mako[def_name] = True
+                else:
+                    seen_defs_have_mako.setdefault(def_name, False)
         if (has_def or has_mako) and not (has_def and has_mako):
             present_key = "def" if has_def else "mako"
             missing_key = "mako" if has_def else "def"
@@ -733,14 +746,31 @@ def find_errors_from_string(
             or section_index not in _jinja_affected_sections
         )
         if _run_type_validators:
+            usedefs_force_mako = False
+            usedefs_key = doc_keys_lower.get("usedefs")
+            if usedefs_key is not None:
+                usedefs_val = doc.get(usedefs_key)
+                usedef_names = (
+                    usedefs_val if isinstance(usedefs_val, list) else [usedefs_val]
+                )
+                usedefs_force_mako = any(
+                    isinstance(name, str) and seen_defs_have_mako.get(name, False)
+                    for name in usedef_names
+                )
             for key in doc:
                 if not isinstance(key, str) or _is_internal_metadata_key(key):
                     continue
                 lower_key = key.lower()
+                if lower_key == "submit" and doc_keys_lower.get("submit") != key:
+                    continue
                 if lower_key in big_dict and "type" in big_dict[lower_key]:
                     if lower_key == "fields":
                         test = big_dict[lower_key]["type"](
                             doc[key], runtime_options=runtime_options
+                        )
+                    elif lower_key == "submit":
+                        test = big_dict[lower_key]["type"](
+                            doc[key], force_mako=usedefs_force_mako
                         )
                     else:
                         test = big_dict[lower_key]["type"](doc[key])

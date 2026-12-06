@@ -125,13 +125,61 @@ def _render_arguments(arguments: ast.arguments, *, is_method: bool) -> str:
     return ", ".join(parts)
 
 
-def _render_decorators(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+_METHOD_WRAPPERS = frozenset({"classmethod", "staticmethod", "property"})
+
+
+def _unwrap_method_wrapper(expr: ast.expr | None) -> tuple[str | None, str | None]:
+    """Return ``(method_name, wrapper_decorator)`` for ``name`` or ``classmethod(name)``."""
+    if expr is None:
+        return (None, None)
+    if isinstance(expr, ast.Name):
+        return (expr.id, None)
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id in _METHOD_WRAPPERS
+        and expr.args
+    ):
+        inner_name, _ = _unwrap_method_wrapper(expr.args[0])
+        if inner_name is None:
+            return (None, None)
+        return (inner_name, expr.func.id)
+    return (None, None)
+
+
+def _is_property_accessor_decorator(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> bool:
+    for decorator in node.decorator_list:
+        if (
+            isinstance(decorator, ast.Attribute)
+            and decorator.attr in {"setter", "deleter"}
+            and isinstance(decorator.value, ast.Name)
+            and decorator.value.id == node.name
+        ):
+            return True
+    return False
+
+
+def _render_decorators(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    *,
+    extra_decorators: tuple[str, ...] = (),
+) -> list[str]:
     supported = {"classmethod", "staticmethod", "property"}
+    if extra_decorators:
+        return [
+            f"@{extra}"
+            for extra in dict.fromkeys(extra_decorators)
+            if extra in supported
+        ]
     lines: list[str] = []
+    seen: set[str] = set()
     for decorator in node.decorator_list:
         text = ast.unparse(decorator)
-        if text in supported:
+        if text in supported and text not in seen:
             lines.append(f"@{text}")
+            seen.add(text)
     return lines
 
 
@@ -140,12 +188,18 @@ def _render_function(
     *,
     indent: str = "",
     is_method: bool = False,
+    name_override: str | None = None,
+    extra_decorators: tuple[str, ...] = (),
 ) -> list[str]:
     prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
     arguments = _render_arguments(node.args, is_method=is_method)
     returns = _annotation_text(node.returns)
-    lines = [f"{indent}{decorator}" for decorator in _render_decorators(node)]
-    lines.append(f"{indent}{prefix} {node.name}({arguments}) -> {returns}:")
+    name = name_override or node.name
+    lines = [
+        f"{indent}{decorator}"
+        for decorator in _render_decorators(node, extra_decorators=extra_decorators)
+    ]
+    lines.append(f"{indent}{prefix} {name}({arguments}) -> {returns}:")
     docstring = ast.get_docstring(node)
     if docstring:
         body_indent = f"{indent}    "
@@ -160,7 +214,7 @@ def _render_function(
     return lines
 
 
-def _render_class(node: ast.ClassDef) -> list[str]:
+def _render_class(node: ast.ClassDef, *, name_override: str | None = None) -> list[str]:
     bases = [ast.unparse(base) for base in node.bases]
     bases.extend(
         f"{keyword.arg}={ast.unparse(keyword.value)}"
@@ -168,7 +222,8 @@ def _render_class(node: ast.ClassDef) -> list[str]:
         if keyword.arg
     )
     suffix = f"({', '.join(bases)})" if bases else ""
-    lines = [f"class {node.name}{suffix}:"]
+    name = name_override or node.name
+    lines = [f"class {name}{suffix}:"]
 
     docstring = ast.get_docstring(node)
     if docstring:
@@ -180,11 +235,95 @@ def _render_class(node: ast.ClassDef) -> list[str]:
         else:
             lines.append(f'    """{docstring}"""')
 
-    members: list[str] = []
+    class_methods: dict[
+        str,
+        tuple[
+            str | None,
+            ast.FunctionDef | ast.AsyncFunctionDef,
+            str | None,
+        ],
+    ] = {}
     for child in node.body:
-        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        members.extend(_render_function(child, indent="    ", is_method=True))
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if child.name in class_methods and _is_property_accessor_decorator(child):
+                continue
+            class_methods.pop(child.name, None)
+            class_methods[child.name] = (None, child, None)
+        elif isinstance(child, ast.Assign):
+            wrapped_name, wrapper = _unwrap_method_wrapper(child.value)
+            aliased = (
+                class_methods.get(wrapped_name) if wrapped_name is not None else None
+            )
+            for assign_target in child.targets:
+                if isinstance(assign_target, ast.Name):
+                    if aliased is not None and wrapped_name is not None:
+                        effective_wrapper = wrapper or aliased[2]
+                        if assign_target.id == wrapped_name:
+                            # Self-rebind such as `build = classmethod(build)`: keep
+                            # the existing method entry and attach the wrapper.
+                            class_methods[assign_target.id] = (
+                                aliased[0],
+                                aliased[1],
+                                effective_wrapper,
+                            )
+                        else:
+                            alias_of = wrapped_name if wrapper is None else None
+                            class_methods.pop(assign_target.id, None)
+                            class_methods[assign_target.id] = (
+                                alias_of,
+                                aliased[1],
+                                effective_wrapper,
+                            )
+                    else:
+                        class_methods.pop(assign_target.id, None)
+        elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+            wrapped_name, wrapper = _unwrap_method_wrapper(child.value)
+            aliased = (
+                class_methods.get(wrapped_name) if wrapped_name is not None else None
+            )
+            if aliased is not None and wrapped_name is not None:
+                effective_wrapper = wrapper or aliased[2]
+                if child.target.id == wrapped_name:
+                    class_methods[child.target.id] = (
+                        aliased[0],
+                        aliased[1],
+                        effective_wrapper,
+                    )
+                else:
+                    alias_of = wrapped_name if wrapper is None else None
+                    class_methods.pop(child.target.id, None)
+                    class_methods[child.target.id] = (
+                        alias_of,
+                        aliased[1],
+                        effective_wrapper,
+                    )
+            elif child.value is not None:
+                class_methods.pop(child.target.id, None)
+        elif isinstance(child, ast.Delete):
+            for del_target in child.targets:
+                if isinstance(del_target, ast.Name):
+                    class_methods.pop(del_target.id, None)
+
+    members: list[str] = []
+    emitted_defs: dict[
+        str, tuple[ast.FunctionDef | ast.AsyncFunctionDef, str | None]
+    ] = {}
+    for member_name, (alias_of, func_node, wrapper) in class_methods.items():
+        if alias_of is not None and emitted_defs.get(alias_of) == (func_node, wrapper):
+            members.append(f"    {member_name} = {alias_of}")
+            emitted_defs[member_name] = (func_node, wrapper)
+        else:
+            extra = (wrapper,) if wrapper is not None else ()
+            members.extend(
+                _render_function(
+                    func_node,
+                    indent="    ",
+                    is_method=True,
+                    name_override=member_name,
+                    extra_decorators=extra,
+                )
+            )
+            emitted_defs[member_name] = (func_node, wrapper)
 
     if not members:
         lines.append("    ...")
@@ -214,28 +353,86 @@ def _render_placeholder(name: str, detail: str) -> list[str]:
     return [f"{name}: Any"]
 
 
+def _resolve_definition_node(
+    core_modules,
+    module_path: Path,
+    name: str,
+    *,
+    ast_cache: dict[Path, dict[str, ast.AST]],
+    seen: set[tuple[Path, str]] | None = None,
+) -> ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | None:
+    resolved = module_path.resolve()
+    visited = set() if seen is None else seen
+    key = (resolved, name)
+    if key in visited:
+        return None
+    visited.add(key)
+
+    local_nodes = ast_cache.get(resolved)
+    if local_nodes is None:
+        try:
+            tree = ast.parse(resolved.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            local_nodes = {}
+        else:
+            local_nodes = {
+                node.name: node
+                for node in tree.body
+                if isinstance(
+                    node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                )
+            }
+        ast_cache[resolved] = local_nodes
+
+    symbol = core_modules.load_python_module_index(resolved).symbols.get(name)
+    if (
+        symbol is not None
+        and symbol.imported_module_path is not None
+        and symbol.imported_name is not None
+    ):
+        return _resolve_definition_node(
+            core_modules,
+            symbol.imported_module_path,
+            symbol.imported_name,
+            ast_cache=ast_cache,
+            seen=visited,
+        )
+
+    if symbol is not None and symbol.kind not in {"function", "class", "exception"}:
+        return None
+
+    node = local_nodes.get(name)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node
+    return None
+
+
 def _render_stub(tree: ast.Module, *, module_name: str, module_path: Path) -> str:
     core_modules = _load_core_definitions()
     module_index = core_modules.load_python_module_index(module_path)
     exported_names = dict.fromkeys(
         core_modules._python_module_public_names(module_index)
     )
-    local_nodes = {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    ast_cache: dict[Path, dict[str, ast.AST]] = {
+        module_path.resolve(): {
+            node.name: node
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        }
     }
 
     body_lines: list[str] = []
     for name in exported_names:
-        node = local_nodes.get(name)
+        node = _resolve_definition_node(
+            core_modules, module_path, name, ast_cache=ast_cache
+        )
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            body_lines.extend(_render_function(node))
+            body_lines.extend(_render_function(node, name_override=name))
             body_lines.append("")
             continue
 
         if isinstance(node, ast.ClassDef):
-            body_lines.extend(_render_class(node))
+            body_lines.extend(_render_class(node, name_override=name))
             body_lines.append("")
             continue
 

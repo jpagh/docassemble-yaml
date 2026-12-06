@@ -520,3 +520,159 @@ def test_clear_module_index_cache_directory_evicts_children(tmp_path: Path) -> N
     clear_module_index_cache([tmp_path])
     assert load_python_module_index(a) is not index_a
     assert load_python_module_index(b) is not index_b
+
+
+def test_module_index_resolves_class_method_aliases(tmp_path: Path) -> None:
+    mod_path = tmp_path / "da_obj.py"
+    _write_py_file(
+        mod_path,
+        "class DAObject:\n"
+        "    def initialize_attribute(self, *pargs, **kwargs):\n"
+        "        pass\n"
+        "    initializeAttribute = initialize_attribute\n",
+    )
+    members = module_completion_members(mod_path, ("DAObject",))
+    assert members == {
+        "initialize_attribute": "method",
+        "initializeAttribute": "method",
+    }
+    targets = resolve_python_symbol_chain(mod_path, ("DAObject", "initializeAttribute"))
+    assert len(targets) == 1
+    assert targets[0].line == 1
+
+
+def test_module_index_clears_overwritten_class_method_before_alias(
+    tmp_path: Path,
+) -> None:
+    mod_path = tmp_path / "rebound.py"
+    _write_py_file(
+        mod_path,
+        "class Thing:\n"
+        "    def f(self):\n"
+        "        pass\n"
+        "    f = None\n"
+        "    alias = f\n"
+        "    def g(self):\n"
+        "        pass\n"
+        "    del g\n"
+        "    g_alias = g\n",
+    )
+    members = module_completion_members(mod_path, ("Thing",))
+    assert members == {}
+    assert resolve_python_symbol_chain(mod_path, ("Thing", "f")) == []
+    assert resolve_python_symbol_chain(mod_path, ("Thing", "alias")) == []
+    assert resolve_python_symbol_chain(mod_path, ("Thing", "g_alias")) == []
+
+
+def test_module_index_preserves_wrapped_methods_and_aliases(tmp_path: Path) -> None:
+    mod_path = tmp_path / "wrapped.py"
+    _write_py_file(
+        mod_path,
+        "class Factory:\n"
+        "    def build(cls):\n"
+        "        pass\n"
+        "    build = classmethod(build)\n"
+        "    alias = build\n"
+        "    def helper():\n"
+        "        pass\n"
+        "    helper = staticmethod(helper)\n",
+    )
+    members = module_completion_members(mod_path, ("Factory",))
+    assert members == {"build": "method", "alias": "method", "helper": "method"}
+    assert len(resolve_python_symbol_chain(mod_path, ("Factory", "build"))) == 1
+    assert len(resolve_python_symbol_chain(mod_path, ("Factory", "alias"))) == 1
+
+
+def test_module_index_preserves_property_getter_over_setter_and_deleter(
+    tmp_path: Path,
+) -> None:
+    mod_path = tmp_path / "props.py"
+    _write_py_file(
+        mod_path,
+        "class Box:\n"
+        "    @property\n"
+        "    def value(self):\n"
+        "        return 1\n"
+        "    @value.setter\n"
+        "    def value(self, v):\n"
+        "        pass\n"
+        "    @value.deleter\n"
+        "    def value(self):\n"
+        "        pass\n"
+        "    alias = value\n",
+    )
+    value_targets = resolve_python_symbol_chain(mod_path, ("Box", "value"))
+    alias_targets = resolve_python_symbol_chain(mod_path, ("Box", "alias"))
+    assert len(value_targets) == 1
+    assert len(alias_targets) == 1
+    assert value_targets[0].line == 2
+    assert alias_targets[0].line == 2
+
+
+def test_stub_generator_render_class_handles_wrappers_rebinding_and_deletes() -> None:
+    import ast
+    import importlib.util
+
+    script_path = (
+        Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "update_vendored_docassemble_base_util.py"
+    )
+    spec = importlib.util.spec_from_file_location("stub_gen", script_path)
+    assert spec is not None and spec.loader is not None
+    stub_gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stub_gen)
+
+    tree = ast.parse(
+        "class Sample:\n"
+        "    def build(cls):\n"
+        "        pass\n"
+        "    pre_alias = build\n"
+        "    build = classmethod(build)\n"
+        "    post_alias = build\n"
+        "    def dropped(self):\n"
+        "        pass\n"
+        "    dropped = None\n"
+        "    dropped_alias = dropped\n"
+        "    def moved(self):\n"
+        "        pass\n"
+        "    kept_alias = moved\n"
+        "    del moved\n"
+        "    @property\n"
+        "    def value(self):\n"
+        "        return 1\n"
+        "    @value.setter\n"
+        "    def value(self, v):\n"
+        "        pass\n"
+    )
+    class_node = tree.body[0]
+    assert isinstance(class_node, ast.ClassDef)
+    rendered = "\n".join(stub_gen._render_class(class_node))
+    assert "@classmethod\n    def build(cls)" in rendered
+    assert "    post_alias = build" in rendered
+    # `pre_alias` was captured before `classmethod(build)` so it stays an instance def.
+    assert "    def pre_alias(cls)" in rendered
+    assert "pre_alias = build" not in rendered
+    assert "dropped" not in rendered
+    assert "def moved(" not in rendered
+    assert "def kept_alias(self)" in rendered
+    assert "@property\n    def value(self)" in rendered
+    assert "def value(self, v" not in rendered
+
+
+def test_vendored_util_stub_exposes_daobject_method_aliases(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from docassemble_lsp.core import python_modules
+
+    monkeypatch.setattr(python_modules, "_environment_module_path", lambda _name: None)
+    resolution = python_modules.resolve_python_module_source(
+        "docassemble.base.util", workspace_index=WorkspaceIndex.empty()
+    )
+    assert resolution.source_kind == "vendored"
+    assert resolution.path is not None
+    members = module_completion_members(resolution.path, ("DAObject",))
+    assert "initialize_attribute" in members
+    assert "initializeAttribute" in members
+    assert "reinitialize_attribute" in members
+    assert "reInitializeAttribute" in members
