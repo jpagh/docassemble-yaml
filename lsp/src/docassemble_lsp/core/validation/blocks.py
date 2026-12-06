@@ -40,6 +40,7 @@ from docassemble_lsp.core.validation.fields import (
     DAClassName,
     DADefName,
     DAFields,
+    DAFieldVar,
     DAPythonVar,
     MakoMarkdownText,
     MakoText,
@@ -296,7 +297,7 @@ big_dict: dict[str, dict[str, Any]] = {
     "help": {},
     "fields": {"type": DAFields},
     "buttons": {},
-    "field": {"type": DAPythonVar},
+    "field": {"type": DAFieldVar},
     "template": {},
     "content": {},
     "reconsider": {"type": ReconsiderDirective},
@@ -362,7 +363,7 @@ big_dict: dict[str, dict[str, Any]] = {
     "image sets": {},
     "images": {},
     "continue button field": {
-        "type": DAPythonVar,
+        "type": DAFieldVar,
     },
     "disable others": {},
     "order": {},
@@ -727,7 +728,23 @@ def _with_line_metadata(value: Any) -> Any:
         value_lines: dict[Any, int] = {}
         key_getter = getattr(value.lc, "key", None)
         value_getter = getattr(value.lc, "value", None)
-        for key, item in value.items():
+        # Preserve YAML 1.1 merge-key semantics (matching safe_load): insert
+        # merged mappings from lowest to highest precedence first, then apply
+        # explicit keys so explicit overrides update matching keys in place and
+        # new explicit keys (including mixed-case variants) land after merged keys.
+        merge_sources = getattr(value, "merge", None) or ()
+        for merged_source in reversed(list(merge_sources)):
+            merged_mapping = (
+                merged_source[1] if isinstance(merged_source, tuple) else merged_source
+            )
+            if isinstance(merged_mapping, Mapping):
+                resolved_merged = _with_line_metadata(merged_mapping)
+                if isinstance(resolved_merged, Mapping):
+                    for mkey, mval in resolved_merged.items():
+                        if _is_internal_metadata_key(mkey):
+                            continue
+                        converted[mkey] = mval
+        for key, item in value.non_merged_items():
             converted[key] = _with_line_metadata(item)
             if callable(key_getter):
                 try:

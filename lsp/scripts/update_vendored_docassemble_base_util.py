@@ -125,11 +125,9 @@ def _render_arguments(arguments: ast.arguments, *, is_method: bool) -> str:
     return ", ".join(parts)
 
 
-_METHOD_WRAPPERS = frozenset({"classmethod", "staticmethod", "property"})
-
-
 def _unwrap_method_wrapper(expr: ast.expr | None) -> tuple[str | None, str | None]:
     """Return ``(method_name, wrapper_decorator)`` for ``name`` or ``classmethod(name)``."""
+    wrapper_names = _load_core_definitions()._METHOD_WRAPPER_NAMES
     if expr is None:
         return (None, None)
     if isinstance(expr, ast.Name):
@@ -137,7 +135,7 @@ def _unwrap_method_wrapper(expr: ast.expr | None) -> tuple[str | None, str | Non
     if (
         isinstance(expr, ast.Call)
         and isinstance(expr.func, ast.Name)
-        and expr.func.id in _METHOD_WRAPPERS
+        and expr.func.id in wrapper_names
         and expr.args
     ):
         inner_name, _ = _unwrap_method_wrapper(expr.args[0])
@@ -147,26 +145,12 @@ def _unwrap_method_wrapper(expr: ast.expr | None) -> tuple[str | None, str | Non
     return (None, None)
 
 
-def _is_property_accessor_decorator(
-    node: ast.FunctionDef | ast.AsyncFunctionDef,
-) -> bool:
-    for decorator in node.decorator_list:
-        if (
-            isinstance(decorator, ast.Attribute)
-            and decorator.attr in {"setter", "deleter"}
-            and isinstance(decorator.value, ast.Name)
-            and decorator.value.id == node.name
-        ):
-            return True
-    return False
-
-
 def _render_decorators(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
     *,
     extra_decorators: tuple[str, ...] = (),
 ) -> list[str]:
-    supported = {"classmethod", "staticmethod", "property"}
+    supported = _load_core_definitions()._METHOD_WRAPPER_NAMES
     if extra_decorators:
         return [
             f"@{extra}"
@@ -243,9 +227,10 @@ def _render_class(node: ast.ClassDef, *, name_override: str | None = None) -> li
             str | None,
         ],
     ] = {}
+    is_property_accessor = _load_core_definitions()._is_property_accessor_decorator
     for child in node.body:
         if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if child.name in class_methods and _is_property_accessor_decorator(child):
+            if child.name in class_methods and is_property_accessor(child):
                 continue
             class_methods.pop(child.name, None)
             class_methods[child.name] = (None, child, None)
@@ -402,7 +387,21 @@ def _resolve_definition_node(
         return None
 
     node = local_nodes.get(name)
-    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if ast.get_docstring(node) is None and resolved.name == "hooks.py":
+            hookspecs_path = resolved.with_name("hookspecs.py")
+            if hookspecs_path.is_file():
+                spec_node = _resolve_definition_node(
+                    core_modules,
+                    hookspecs_path,
+                    name,
+                    ast_cache=ast_cache,
+                    seen=visited,
+                )
+                if isinstance(spec_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    return spec_node
+        return node
+    if isinstance(node, ast.ClassDef):
         return node
     return None
 

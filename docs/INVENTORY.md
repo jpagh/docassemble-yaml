@@ -19,7 +19,7 @@ Each entry uses the following fields:
 
 Ground-truth sources (in priority order):
 1. `docassemble/base/parse.py` `Question.__init__` and `parse_fields`
-   (last verified: 1.7.7, `4847360`)
+   (last verified: 1.10.18)
 2. Official docassemble documentation (questions / fields / modifiers
    / features pages)
 3. Local `lsp/src/docassemble_lsp/core/validation/blocks.py`
@@ -128,6 +128,7 @@ Keys that control the rendered question screen.
 | `post` | yes | schema-only | no | no | yes | |
 | `under` | yes | schema-only | no | no | yes | |
 | `right` | yes | schema-only | no | no | yes | |
+| `submit` | yes | schema-only | yes | no | yes | Added in Docassemble 1.10.6; validates Mako (`TextObject` semantics) |
 | `help` | yes | schema-only | no | no | yes | |
 | `audio` | yes | schema-only | no | no | yes | |
 | `video` | yes | schema-only | no | no | yes | |

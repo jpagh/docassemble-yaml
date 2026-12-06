@@ -14,6 +14,7 @@ from typing import Any
 
 from ruamel.yaml.constructor import DuplicateKeyError
 from ruamel.yaml.error import MarkedYAMLError
+from ruamel.yaml.error import YAMLError as RuamelYAMLError
 
 from docassemble_lsp.core.accessibility import find_accessibility_findings
 from docassemble_lsp.core.files import templates_dir_for_path
@@ -31,7 +32,10 @@ from docassemble_lsp.core.line_helpers import (
     _relative_value_line,
 )
 from docassemble_lsp.core.messages import MessageCode
-from docassemble_lsp.core.python_paths import path_from_uri_or_path
+from docassemble_lsp.core.python_paths import (
+    path_from_uri_or_path,
+    resolve_package_qualified_path_with_base,
+)
 from docassemble_lsp.core.question_ids import (
     has_usable_id,
     has_usable_question_text,
@@ -88,6 +92,143 @@ from docassemble_lsp.core.yaml_shared import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _record_def_mako(
+    def_name: Any, mako_val: Any, seen_defs: dict[str, list[str]]
+) -> None:
+    if not isinstance(def_name, str):
+        return
+    mako_items = mako_val if isinstance(mako_val, list) else [mako_val]
+    bucket = seen_defs.setdefault(def_name, [])
+    for item in mako_items:
+        if isinstance(item, str):
+            bucket.append(item)
+
+
+def _collect_defs_from_yaml_source(
+    source_text: str,
+    *,
+    source_path: Path,
+    workspace_sources: Mapping[Path, str],
+    search_roots: list[Path],
+    seen_defs: dict[str, list[str]],
+    visited_paths: set[Path],
+) -> None:
+    resolved_source = source_path.resolve()
+    if resolved_source in visited_paths:
+        return
+    visited_paths.add(resolved_source)
+
+    parser = _make_yaml_parser()
+    for section in DOCUMENT_MATCH.split(source_text):
+        normalized = normalize_yaml_document_for_parser(section)
+        if not normalized.strip():
+            continue
+        try:
+            parsed = parser.load(normalized)
+        except RuamelYAMLError as exc:
+            logger.debug(
+                "Skipping unparseable included YAML section in %s: %s",
+                resolved_source,
+                exc,
+            )
+            continue
+        if not isinstance(parsed, Mapping):
+            continue
+        doc = _with_line_metadata(parsed)
+        keys_lower = _lowercase_key_map(doc)
+        if "include" in keys_lower:
+            _collect_defs_from_include_value(
+                doc.get(keys_lower["include"]),
+                base_path=resolved_source,
+                workspace_sources=workspace_sources,
+                search_roots=search_roots,
+                seen_defs=seen_defs,
+                visited_paths=visited_paths,
+            )
+        if "def" in keys_lower and "mako" in keys_lower:
+            _record_def_mako(
+                doc.get(keys_lower["def"]),
+                doc.get(keys_lower["mako"]),
+                seen_defs,
+            )
+
+
+def _resolve_package_include_from_sources(
+    cleaned: str,
+    *,
+    search_roots: list[Path],
+    workspace_sources: Mapping[Path, str],
+) -> Path | None:
+    resolved = resolve_package_qualified_path_with_base(
+        cleaned, search_roots, relative_base="data/questions"
+    )
+    if resolved is not None and resolved in workspace_sources:
+        return resolved
+
+    # Also resolve package-qualified includes that exist only as in-memory
+    # WorkspaceIndex overlays (not yet written to disk).
+    colon_idx = cleaned.find(":")
+    if colon_idx == -1:
+        return None
+    package_name = cleaned[:colon_idx].strip().strip("'\"")
+    file_path = cleaned[colon_idx + 1 :].strip().strip("'\"")
+    if not package_name or not file_path:
+        return None
+    if not file_path.startswith("data/"):
+        file_path = f"data/questions/{file_path}"
+    expected_suffix = tuple(package_name.split(".")) + tuple(
+        part for part in Path(file_path).parts if part not in ("", ".")
+    )
+    if not expected_suffix or ".." in expected_suffix:
+        return None
+    for candidate_path in workspace_sources:
+        if candidate_path.parts[-len(expected_suffix) :] == expected_suffix:
+            return candidate_path
+    return None
+
+
+def _collect_defs_from_include_value(
+    include_val: Any,
+    *,
+    base_path: Path | None,
+    workspace_sources: Mapping[Path, str],
+    search_roots: list[Path],
+    seen_defs: dict[str, list[str]],
+    visited_paths: set[Path],
+) -> None:
+    if not workspace_sources:
+        return
+    entries = include_val if isinstance(include_val, list) else [include_val]
+    for entry in entries:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        cleaned = entry.strip()
+        target_path: Path | None = None
+        if ":" in cleaned:
+            target_path = _resolve_package_include_from_sources(
+                cleaned,
+                search_roots=search_roots,
+                workspace_sources=workspace_sources,
+            )
+        elif base_path is not None:
+            candidate = (base_path.parent / cleaned).resolve()
+            if candidate in workspace_sources:
+                target_path = candidate
+        if target_path is None:
+            continue
+        target_source = workspace_sources.get(target_path)
+        if target_source is None:
+            continue
+        _collect_defs_from_yaml_source(
+            target_source,
+            source_path=target_path,
+            workspace_sources=workspace_sources,
+            search_roots=search_roots,
+            seen_defs=seen_defs,
+            visited_paths=visited_paths,
+        )
 
 
 def _is_url_action(value: str) -> bool:
@@ -466,7 +607,17 @@ def find_errors_from_string(
     line_number = 1
     section_index = 0
     seen_block_ids: dict[str, int] = {}
-    seen_defs_have_mako: dict[str, bool] = {}
+    seen_defs: dict[str, list[str]] = {}
+    current_doc_path = path_from_uri_or_path(input_file) if input_file else None
+    visited_def_includes: set[Path] = (
+        {current_doc_path.resolve()} if current_doc_path is not None else set()
+    )
+    workspace_def_sources: Mapping[Path, str] = (
+        workspace_index.as_source_dict() if workspace_index is not None else {}
+    )
+    workspace_def_roots: list[Path] = (
+        list(workspace_index.search_roots) if workspace_index is not None else []
+    )
 
     file_wide_tagged_pdf = _detect_file_wide_tagged_pdf(full_content)
     accessibility_opts = dataclasses.replace(
@@ -697,20 +848,24 @@ def find_errors_from_string(
             validate_table_block_in_doc(doc, doc_keys_lower, line_number, input_file)
         )
 
+        if "include" in doc_keys_lower and workspace_def_sources:
+            _collect_defs_from_include_value(
+                doc.get(doc_keys_lower["include"]),
+                base_path=current_doc_path,
+                workspace_sources=workspace_def_sources,
+                search_roots=workspace_def_roots,
+                seen_defs=seen_defs,
+                visited_paths=visited_def_includes,
+            )
+
         has_def = "def" in doc_keys_lower
         has_mako = "mako" in doc_keys_lower
         if has_def and has_mako:
-            def_name = doc.get(doc_keys_lower["def"])
-            mako_val = doc.get(doc_keys_lower["mako"])
-            if isinstance(def_name, str):
-                mako_items = mako_val if isinstance(mako_val, list) else [mako_val]
-                if any(
-                    isinstance(item, str) and _contains_mako_syntax(item)
-                    for item in mako_items
-                ):
-                    seen_defs_have_mako[def_name] = True
-                else:
-                    seen_defs_have_mako.setdefault(def_name, False)
+            _record_def_mako(
+                doc.get(doc_keys_lower["def"]),
+                doc.get(doc_keys_lower["mako"]),
+                seen_defs,
+            )
         if (has_def or has_mako) and not (has_def and has_mako):
             present_key = "def" if has_def else "mako"
             missing_key = "mako" if has_def else "def"
@@ -746,22 +901,26 @@ def find_errors_from_string(
             or section_index not in _jinja_affected_sections
         )
         if _run_type_validators:
-            usedefs_force_mako = False
+            usedefs_prefix = ""
             usedefs_key = doc_keys_lower.get("usedefs")
             if usedefs_key is not None:
                 usedefs_val = doc.get(usedefs_key)
                 usedef_names = (
                     usedefs_val if isinstance(usedefs_val, list) else [usedefs_val]
                 )
-                usedefs_force_mako = any(
-                    isinstance(name, str) and seen_defs_have_mako.get(name, False)
-                    for name in usedef_names
-                )
+                resolved_def_chunks: list[str] = []
+                for name in usedef_names:
+                    if isinstance(name, str) and name in seen_defs:
+                        resolved_def_chunks.extend(seen_defs[name])
+                if resolved_def_chunks:
+                    usedefs_prefix = "\n".join(resolved_def_chunks) + "\n"
             for key in doc:
                 if not isinstance(key, str) or _is_internal_metadata_key(key):
                     continue
                 lower_key = key.lower()
-                if lower_key == "submit" and doc_keys_lower.get("submit") != key:
+                # Docassemble lowercases block keys into a dict so the last
+                # casing variant wins when duplicate spellings appear.
+                if doc_keys_lower.get(lower_key) != key:
                     continue
                 if lower_key in big_dict and "type" in big_dict[lower_key]:
                     if lower_key == "fields":
@@ -770,7 +929,7 @@ def find_errors_from_string(
                         )
                     elif lower_key == "submit":
                         test = big_dict[lower_key]["type"](
-                            doc[key], force_mako=usedefs_force_mako
+                            doc[key], prefix=usedefs_prefix
                         )
                     else:
                         test = big_dict[lower_key]["type"](doc[key])

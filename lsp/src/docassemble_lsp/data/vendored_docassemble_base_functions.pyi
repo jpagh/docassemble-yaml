@@ -724,7 +724,17 @@ def action_argument(item: Any = ...) -> Any:
             None), or None if the action or argument is not found.
     """
 
-def get_default_timezone() -> str: ...
+def get_default_timezone() -> str:
+    """
+    Return the default timezone string for the server.
+
+    Returns the server's local timezone unless a default timezone is configured
+    in the docassemble configuration.
+
+    Returns:
+        str: A timezone string such as ``'America/New_York'``.
+    """
+
 def user_logged_in() -> Any:
     """
     Return True if the user is logged in, False otherwise.
@@ -904,9 +914,38 @@ def country_name(country_code: Any) -> Any:
         str: The full name of the country in the current language.
     """
 
-def write_record(key: Any, data: Any) -> int: ...
-def read_records(key: Any) -> Any: ...
-def delete_record(key: Any, the_id: Any) -> Any: ...
+def write_record(key: Any, data: Any) -> int:
+    """
+    Store data in the SQL database under the given key.
+
+    Args:
+        key (str): A string key to associate with the record.
+        data: The data to store. Must be pickleable.
+
+    Returns:
+        int: The unique integer ID of the saved record.
+    """
+
+def read_records(key: Any) -> Any:
+    """
+    Return all records stored under the given key.
+
+    Args:
+        key (str): The string key used when calling ``write_record()``.
+
+    Returns:
+        dict: A dictionary mapping unique integer record IDs to the stored data.
+    """
+
+def delete_record(key: Any, the_id: Any) -> Any:
+    """
+    Delete a record from the SQL database by key and ID.
+
+    Args:
+        key (str): The string key associated with the record.
+        the_id (int): The unique integer ID of the record to delete.
+    """
+
 def variables_as_json(include_internal: Any = ...) -> Any:
     """
     Send all interview session variables as a JSON HTTP response.

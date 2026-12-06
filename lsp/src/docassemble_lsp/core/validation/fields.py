@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import ast
 import re
+import warnings
 from collections.abc import Mapping
 from typing import Any
 
 import esprima  # type: ignore[import-untyped]
+from mako import codegen as mako_codegen  # type: ignore[import-untyped]
+from mako import parsetree as mako_parsetree  # type: ignore[import-untyped]
 from mako.exceptions import (  # type: ignore[import-untyped]
     CompileException,
     MakoException,
     SyntaxException,
 )
-from mako.template import Template as MakoTemplate  # type: ignore[import-untyped]
+from mako.lexer import Lexer as MakoLexer  # type: ignore[import-untyped]
 
 from docassemble_lsp.core.field_keys import (
     FIELD_ITEM_KNOWN_KEYS,
@@ -248,10 +251,11 @@ def _is_docassemble_reserved_name(varname: str) -> bool:
     )
 
 
-def _invalid_field_variable_name(varname: Any) -> bool:
+def _illegal_variable_name(varname: Any) -> bool:
+    """Match Docassemble 1.10.18 ``error.illegal_variable_name`` / ``DetectIllegal``."""
     if not isinstance(varname, str):
         return True
-    if re.search(r"[\n\r\(\)\{\}\*\^\#]", varname):
+    if re.search(r"[\n\r]", varname):
         return True
     try:
         tree = _safe_ast_parse(varname)
@@ -273,6 +277,15 @@ def _invalid_field_variable_name(varname: Any) -> bool:
         ):
             return True
     return False
+
+
+def _invalid_field_variable_name(varname: Any) -> bool:
+    """Match Docassemble 1.10.18 ``parse.invalid_variable_name`` for field targets."""
+    if not isinstance(varname, str):
+        return True
+    if re.search(r"[\n\r\(\)\{\}\*\^\#]", varname):
+        return True
+    return _illegal_variable_name(varname)
 
 
 def _contains_mako_syntax(text: str) -> bool:
@@ -301,6 +314,96 @@ def _scan_bracket_markup_errors(text: str) -> list[ValidatorError]:
 # ---------------------------------------------------------------------------
 
 
+class _DocassembleMakoLexer(MakoLexer):
+    """Mako lexer matching ``docassemble-mako`` (does not treat ``##`` as a comment).
+
+    Docassemble forks Mako's lexer so Markdown ``##`` headings remain literal
+    text rather than single-line Mako comments, allowing Mako expressions like
+    ``## ${ title }`` on heading lines to be parsed and compiled.
+    """
+
+    def match_text(self) -> bool:
+        match = self.match(
+            r"""
+                (.*?)         # anything, followed by:
+                (
+                 (?<=\n)(?=[ \t]*(?=%))     # control line preceded by newline
+                 |
+                 (?=\${)      # an expression
+                 |
+                 (?=</?%)     # a substitution or block or call start or end
+                 |
+                 (\\\r?\n)    # an escaped newline  - throw away
+                 |
+                 \Z           # end of string
+                )""",
+            re.VERBOSE | re.DOTALL,
+        )
+        if match:
+            text = match.group(1)
+            if text:
+                self.append_node(mako_parsetree.Text, text)
+            return True
+        return False
+
+    def match_control_line(self) -> bool:
+        match = self.match(
+            r"(?<=^)[\t ]*(%(?!%))[\t ]*((?:(?:\\\r?\n)|[^\r\n])*)"
+            r"(?:\r?\n|\Z)",
+            re.MULTILINE,
+        )
+        if not match:
+            return False
+        operator = match.group(1)
+        text = match.group(2)
+        if operator == "%":
+            m2 = re.match(r"(end)?(\w+)\s*(.*)", text)
+            if not m2:
+                raise SyntaxException(
+                    f"Invalid control line: '{text}'",
+                    **self.exception_kwargs,
+                )
+            isend_match, keyword = m2.group(1, 2)
+            isend = isend_match is not None
+            if isend:
+                if not len(self.control_line):
+                    raise SyntaxException(
+                        f"No starting keyword '{keyword}' for '{text}'",
+                        **self.exception_kwargs,
+                    )
+                if self.control_line[-1].keyword != keyword:
+                    raise SyntaxException(
+                        f"Keyword '{text}' doesn't match keyword '{self.control_line[-1].keyword}'",
+                        **self.exception_kwargs,
+                    )
+            self.append_node(mako_parsetree.ControlLine, keyword, isend, text)
+        return True
+
+
+def _compile_mako_no_exec(source: str) -> None:
+    """Parse and compile a Mako template without executing the generated module."""
+    node = _DocassembleMakoLexer(source, filename=None, input_encoding="utf-8").parse()
+    compiled_python = mako_codegen.compile(
+        node,
+        uri="<mako>",
+        filename=None,
+        default_filters=["str"],
+        buffer_filters=[],
+        imports=None,
+        future_imports=None,
+        source_encoding="utf-8",
+        generate_magic_comment=False,
+        strict_undefined=True,
+        enable_loop=True,
+        reserved_names=mako_codegen.RESERVED_NAMES,
+    )
+    if isinstance(compiled_python, bytes):
+        compiled_python = compiled_python.decode("utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        compile(compiled_python, "<mako>", "exec")
+
+
 class MakoText:
     """A string that will be run through a Mako template from DA. Needs to have valid Mako template."""
 
@@ -310,9 +413,7 @@ class MakoText:
             self.errors = [_validator_error(MessageCode.YAML_STRING_TYPE, value=x)]
             return
         try:
-            self.template = MakoTemplate(
-                x, strict_undefined=True, input_encoding="utf-8"
-            )
+            _compile_mako_no_exec(x)
         except SyntaxException as ex:
             self.errors = [
                 _validator_error(
@@ -359,18 +460,32 @@ class MakoMarkdownText(MakoText):
 
 
 class CoercedMakoMarkdownText:
-    """Validator for Docassemble ``TextObject(str(x))`` Markdown fields (e.g. ``submit``).
+    """Validator for Docassemble ``TextObject(definitions + str(x))`` Markdown fields (e.g. ``submit``).
 
-    Docassemble coerces non-string scalars with ``str()`` and compiles Mako
-    when the text matches ``match_mako`` (``_contains_mako_syntax``) or when
-    ``usedefs`` prepends Mako ``<%def>`` definitions (``force_mako=True``).
+    Docassemble coerces non-string scalars with ``str()``, prepends any active
+    ``usedefs`` Mako definitions, and compiles Mako when the combined text
+    matches ``match_mako`` (``_contains_mako_syntax``).
     """
 
-    def __init__(self, x: Any, *, force_mako: bool = False):
+    def __init__(self, x: Any, *, prefix: str = ""):
         self.errors: list[ValidatorError] = []
         text = str(x)
-        if force_mako or _contains_mako_syntax(text):
-            self.errors.extend(MakoText(text).errors)
+        combined = f"{prefix}{text}" if prefix else text
+        if _contains_mako_syntax(combined):
+            combined_errors = MakoText(combined).errors
+            if combined_errors:
+                prefix_lines = prefix.count("\n")
+                if prefix and MakoText(prefix).errors:
+                    if _contains_mako_syntax(text):
+                        self.errors.extend(MakoText(text).errors)
+                else:
+                    for err_msg, err_line, err_code in combined_errors:
+                        mapped_line = (
+                            max(err_line - prefix_lines, 1)
+                            if prefix_lines > 0
+                            else err_line
+                        )
+                        self.errors.append((err_msg, mapped_line, err_code))
         self.errors.extend(_scan_bracket_markup_errors(text))
 
 
@@ -525,7 +640,26 @@ class DAPythonVar:
             self.errors = [_validator_error(MessageCode.PYTHON_VAR_TYPE, value=x)]
         elif " " in x and not space_in_str.search(x):
             self.errors = [_validator_error(MessageCode.PYTHON_VAR_WHITESPACE, value=x)]
-        elif _invalid_field_variable_name(x.strip()):
+        elif _illegal_variable_name(x.strip()):
+            self.errors = [
+                _validator_error(
+                    MessageCode.FIELD_TARGET_INVALID_VARIABLE,
+                    value_repr=repr(x.strip()),
+                    context="",
+                )
+            ]
+
+
+class DAFieldVar(DAPythonVar):
+    """Top-level ``field`` / ``continue button field`` target validated by ``parse.invalid_variable_name``."""
+
+    def __init__(self, x):
+        super().__init__(x)
+        if (
+            not self.errors
+            and isinstance(x, str)
+            and _invalid_field_variable_name(x.strip())
+        ):
             self.errors = [
                 _validator_error(
                     MessageCode.FIELD_TARGET_INVALID_VARIABLE,
@@ -1259,6 +1393,7 @@ __all__ = [
     "CoercedMakoMarkdownText",
     "DAClassName",
     "DADefName",
+    "DAFieldVar",
     "DAFields",
     "DAPythonVar",
     "FieldChoiceValidator",

@@ -5407,3 +5407,270 @@ def test_invalid_field_variable_name_handles_jinja_placeholders_precisely() -> N
     assert _invalid_field_variable_name("__secret___docassemble_lsp_unknown_1__")
     assert _invalid_field_variable_name("records['__docassemble_lsp_unknown_'] + 1")
     assert _invalid_field_variable_name("bad name __docassemble_lsp_unknown_1__")
+
+
+def test_mako_validation_does_not_execute_template_code() -> None:
+    """Validating Mako templates must never execute `<%! ... %>` module code."""
+    for source in (
+        "question: \"<%! raise RuntimeError('MUST_NOT_RUN') %>Hello\"\nfield: ok\n",
+        "question: Hi\nsubmit: \"<%! raise RuntimeError('MUST_NOT_RUN') %>Go\"\nfield: ok\n",
+        (
+            "question: Download\n"
+            "attachment:\n"
+            "  name: Form\n"
+            "  pdf template file: form.pdf\n"
+            "  flattened checkbox label: \"<%! raise RuntimeError('MUST_NOT_RUN') %>Yes\"\n"
+        ),
+    ):
+        diagnostics = analyze_text(source, path="sample.yml")
+        assert [d for d in diagnostics if d.severity == "error"] == []
+
+
+def test_mako_validation_uses_docassemble_double_hash_dialect() -> None:
+    """Docassemble treats `##` as a Markdown heading, not a Mako comment."""
+    for source in (
+        'question: "## ${ 1 + }"\nfield: ok\n',
+        'question: Hi\nsubmit: "## ${ 1 + }"\nfield: ok\n',
+        (
+            "question: Download\n"
+            "attachment:\n"
+            "  name: Form\n"
+            "  pdf template file: form.pdf\n"
+            '  flattened checkbox label: "## ${ 1 + }"\n'
+        ),
+    ):
+        diagnostics = analyze_text(source, path="sample.yml")
+        assert any(d.code == "E111" for d in diagnostics), (
+            f"Expected E111 for:\n{source}"
+        )
+
+    valid_heading = 'question: "## Heading ${ user_name }"\nfield: ok\n'
+    assert [
+        d
+        for d in analyze_text(valid_heading, path="sample.yml")
+        if d.severity == "error"
+    ] == []
+
+    # Compile-time scope checks (e.g. `return` outside function, `break` outside loop)
+    # must still be caught without executing template code.
+    for invalid_scope in (
+        'question: "<%! return 1 %>Hello"\nfield: ok\n',
+        'question: "<% break %>Hello"\nfield: ok\n',
+    ):
+        diagnostics = analyze_text(invalid_scope, path="sample.yml")
+        assert any(d.code == "E111" for d in diagnostics), (
+            f"Expected E111 for:\n{invalid_scope}"
+        )
+
+
+def test_shortcut_targets_allow_hash_inside_string_subscripts() -> None:
+    """Docassemble 1.10.18 accepts `#` inside string subscripts on `yesno`/`signature`, not `field`."""
+    for source in (
+        "question: Confirm?\nyesno: \"answers['part#1']\"\n",
+        "question: Sign\nsignature: \"answers['part#1']\"\n",
+    ):
+        diagnostics = analyze_text(source, path="sample.yml")
+        codes = {d.code for d in diagnostics}
+        assert "E417" not in codes, f"Unexpected E417 for:\n{source}"
+
+    field_source = (
+        "question: Pick\nfield: \"answers['part#1']\"\nchoices:\n  - A\n  - B\n"
+    )
+    assert any(d.code == "E417" for d in analyze_text(field_source, path="sample.yml"))
+
+
+def test_last_key_wins_for_top_level_casing_and_yaml_merge_keys() -> None:
+    """Shadowed casing variants and overridden YAML `<<:` merge keys must not emit errors."""
+    shadowed_yesno = "question: Confirm?\nyesno: bad+name\nYesNo: confirmed\n"
+    assert not any(
+        d.code == "E417" for d in analyze_text(shadowed_yesno, path="sample.yml")
+    )
+
+    shadowed_usedefs = (
+        "def: mako_def\n"
+        "mako: |\n"
+        "  <%def name='hi()'>hi</%def>\n"
+        "---\n"
+        "def: plain_def\n"
+        "mako: Plain text\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: mako_def\n"
+        "Usedefs: plain_def\n"
+        'submit: "% else:"\n'
+        "field: confirmed\n"
+    )
+    assert not any(
+        d.code in {"E111", "E112"}
+        for d in analyze_text(shadowed_usedefs, path="sample.yml")
+    )
+
+    merged_attachment = (
+        "question: Download\n"
+        "comment: &att_defaults\n"
+        '  flattened checkbox label: "${ 1 + }"\n'
+        "attachment:\n"
+        "  <<: *att_defaults\n"
+        '  Flattened Checkbox Label: "Selected"\n'
+        "  name: Form\n"
+        "  pdf template file: form.pdf\n"
+    )
+    assert not any(
+        d.code in {"E111", "E112"}
+        for d in analyze_text(merged_attachment, path="sample.yml")
+    )
+
+    # In-place update of a merged key leaves later merged casing variants winning
+    # after lowercasing (matching yaml.safe_load + Docassemble).
+    merged_inplace = (
+        "question: Confirm?\n"
+        "<<: {yesno: default_answer, YesNo: bad+name}\n"
+        "yesno: confirmed\n"
+    )
+    assert any(
+        d.code == "E417" for d in analyze_text(merged_inplace, path="sample.yml")
+    )
+
+    # Nested YAML merges must apply the same precedence recursively.
+    nested_merge = "question: Confirm?\n<<: {<<: {YesNo: bad+name}, yesno: confirmed}\n"
+    assert not any(
+        d.code == "E417" for d in analyze_text(nested_merge, path="sample.yml")
+    )
+
+
+def test_submit_compiles_combined_usedefs_including_cross_file_includes(
+    tmp_path: Path,
+) -> None:
+    """`submit` must compile with prepended `usedefs` (including across `include:`d files)."""
+    from docassemble_lsp.core import build_workspace_index
+
+    defs_path = tmp_path / "defs.yml"
+    defs_path.write_text(
+        'def: shared_blocks\nmako: |\n  <%block name="dup">From def</%block>\n',
+        encoding="utf-8",
+    )
+    main_path = tmp_path / "main.yml"
+    main_source = (
+        "include:\n"
+        "  - defs.yml\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: shared_blocks\n"
+        "submit: |\n"
+        "  Intro\n"
+        '  <%block name="dup">Conflicting block</%block>\n'
+        "field: confirmed\n"
+    )
+    main_path.write_text(main_source, encoding="utf-8")
+    ws = build_workspace_index([tmp_path])
+
+    diagnostics = analyze_text(main_source, path=str(main_path), workspace_index=ws)
+    mako_errors = [d for d in diagnostics if d.code in {"E111", "E112"}]
+    assert len(mako_errors) == 1
+    assert mako_errors[0].line == 8
+
+    # Cross-file included Mako def also forces Mako compilation on `% else:` in submit.
+    main_else = (
+        "include:\n"
+        "  - defs.yml\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: shared_blocks\n"
+        'submit: "% else:"\n'
+        "field: confirmed\n"
+    )
+    diagnostics_else = analyze_text(main_else, path=str(main_path), workspace_index=ws)
+    mako_else = [d for d in diagnostics_else if d.code in {"E111", "E112"}]
+    assert len(mako_else) == 1
+    assert mako_else[0].line == 6
+
+    # Bare package-qualified includes (`docassemble.demo:shared.yml`) resolve
+    # under `data/questions/`.
+    pkg_questions = tmp_path / "docassemble" / "demo" / "data" / "questions"
+    pkg_questions.mkdir(parents=True)
+    (pkg_questions / "shared.yml").write_text(
+        'def: pkg_defs\nmako: |\n  <%block name="dup">From pkg</%block>\n',
+        encoding="utf-8",
+    )
+    pkg_main_path = pkg_questions / "interview.yml"
+    pkg_main_source = (
+        "include:\n"
+        "  - docassemble.demo:shared.yml\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: pkg_defs\n"
+        "submit: '<%block name=\"dup\">Conflict</%block>'\n"
+        "field: confirmed\n"
+    )
+    pkg_main_path.write_text(pkg_main_source, encoding="utf-8")
+    pkg_ws = build_workspace_index([tmp_path])
+    pkg_diags = analyze_text(
+        pkg_main_source, path=str(pkg_main_path), workspace_index=pkg_ws
+    )
+    assert any(d.code in {"E111", "E112"} for d in pkg_diags)
+
+    # An unreadable included file (e.g. ReaderError from a control character)
+    # must not crash diagnostics on the parent file.
+    bad_inc = tmp_path / "bad_control.yml"
+    bad_inc.write_text("question: \x07bad\n", encoding="utf-8")
+    parent_bad = tmp_path / "parent_bad.yml"
+    parent_bad_source = "include:\n  - bad_control.yml\n---\nquestion: Ok\nfield: ok\n"
+    parent_bad.write_text(parent_bad_source, encoding="utf-8")
+    bad_ws = build_workspace_index([tmp_path])
+    assert isinstance(
+        analyze_text(parent_bad_source, path=str(parent_bad), workspace_index=bad_ws),
+        list,
+    )
+
+    # Package-qualified include that exists only in a WorkspaceIndex overlay
+    # (not yet on disk) must still resolve for combined `submit` validation.
+    overlay_defs_path = (pkg_questions / "overlay_only.yml").resolve()
+    overlay_ws = pkg_ws.with_overlays(
+        {
+            overlay_defs_path: (
+                'def: overlay_defs\nmako: |\n  <%block name="dup">Overlay</%block>\n'
+            )
+        }
+    )
+    overlay_main_source = (
+        "include:\n"
+        "  - docassemble.demo:overlay_only.yml\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: overlay_defs\n"
+        "submit: '<%block name=\"dup\">Conflict</%block>'\n"
+        "field: confirmed\n"
+    )
+    overlay_diags = analyze_text(
+        overlay_main_source, path=str(pkg_main_path), workspace_index=overlay_ws
+    )
+    assert any(d.code in {"E111", "E112"} for d in overlay_diags)
+
+    # Broken `def:` fallback: a valid `submit` must not be blamed for an unclosed
+    # tag in a referenced `def:`, while an independently malformed `submit` still
+    # reports its own Mako error.
+    broken_def_valid_submit = (
+        "def: broken\n"
+        "mako: |\n"
+        "  <%def name='hi()'>unclosed\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: broken\n"
+        "submit: Looks fine\n"
+        "field: confirmed\n"
+    )
+    diags_valid = analyze_text(broken_def_valid_submit, path="sample.yml")
+    assert not any(d.line == 7 and d.code in {"E111", "E112"} for d in diags_valid)
+
+    broken_def_bad_submit = (
+        "def: broken\n"
+        "mako: |\n"
+        "  <%def name='hi()'>unclosed\n"
+        "---\n"
+        "question: Confirm\n"
+        "usedefs: broken\n"
+        'submit: "${ 1 + }"\n'
+        "field: confirmed\n"
+    )
+    diags_bad = analyze_text(broken_def_bad_submit, path="sample.yml")
+    assert any(d.line == 7 and d.code in {"E111", "E112"} for d in diags_bad)
