@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [26.12.0] - 2026-12-06
+
 ### Added
 
 - [KAKOUNE] Docassemble support for Kakoune in `kakoune/`: interviews under a package's `data/questions/` directory (`.yml` and `.yaml`, nested directories included) open as the `docassemble` filetype with giallo.kak TextMate highlighting, two-space indentation and a YAML comment definition. Ordinary YAML stays untouched, and `:docassemble-enable` / `:docassemble-disable` cover interviews kept elsewhere. Optional kakoune-lsp v22 wiring launches `docassemble-lsp lsp`, selects the package/project root instead of the interview directory, and fails non-fatally with actionable instructions when the server is missing. [`docs/KAKOUNE.md`](docs/KAKOUNE.md) records tested versions, evidence and limitations; [`kakoune/README.md`](kakoune/README.md) carries the version-pinned support matrix and setup.
