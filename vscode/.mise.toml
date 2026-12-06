@@ -94,5 +94,11 @@
     run         = "tsc -w -p ./"
 
 [tasks.gate]
-    description = "Full pre-release gate: mocked and real-LSP extension-host suites"
-    depends     = ["format:check", "lint", "check:metadata", "test", "test:real-lsp"]
+    description = "Full pre-release gate: unit, mocked, and real-LSP extension-host suites"
+    depends     = ["format:check", "lint", "test:unit", "check:metadata"]
+    # Run the two VS Code extension-host suites sequentially: VS Code rejects
+    # concurrent `--extensionTestsPath` launches against the same installation.
+    run         = [
+        { task = "test" },
+        { task = "test:real-lsp" },
+    ]

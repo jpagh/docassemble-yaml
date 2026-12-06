@@ -1,5 +1,8 @@
 monorepo_root = true
 
+[settings]
+    experimental = true
+
 [tools]
     tombi                  = "latest"
     "pipx:bump-my-version" = "latest"

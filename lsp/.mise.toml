@@ -59,7 +59,23 @@
 
 [tasks."test:all-pythons"]
     description = "Run tests against all supported Python versions"
-    run         = "trap 'rm -rf .venv-3.10 .venv-3.11 .venv-3.12 .venv-3.13 .venv-3.14' EXIT; for v in 3.10 3.11 3.12 3.13 3.14; do echo \"=== Python $v ===\"; UV_PROJECT_ENVIRONMENT=.venv-$v DYLD_FALLBACK_LIBRARY_PATH={{ env.DYLD_FALLBACK_LIBRARY_PATH | quote }} uv run --python $v --no-default-groups --group test pytest -n auto || exit 1; done"
+    run         = '''
+cleanup() {
+    [ -n "${child_pid:-}" ] && kill -TERM "$child_pid" 2>/dev/null || true
+    wait 2>/dev/null || true
+    rm -rf .venv-3.10 .venv-3.11 .venv-3.12 .venv-3.13 .venv-3.14
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+for v in 3.10 3.11 3.12 3.13 3.14; do
+    echo "=== Python $v ==="
+    UV_PROJECT_ENVIRONMENT=.venv-$v DYLD_FALLBACK_LIBRARY_PATH={{ env.DYLD_FALLBACK_LIBRARY_PATH | quote }} uv run --python $v --no-default-groups --group test pytest -n auto &
+    child_pid=$!
+    wait "$child_pid" || exit $?
+    child_pid=""
+done
+'''
 
 [tasks."vendor:stubs"]
     description = "Regenerate vendored docassemble stubs"
