@@ -13,6 +13,7 @@ monorepo_root = true
         "grammars",
         "kakoune",
         "lsp",
+        "ttt",
         "vscode",
         "zed",
         "tools/scope-parity",
@@ -39,6 +40,7 @@ monorepo_root = true
         "//fresh:check",
         "//grammars:check",
         "//kakoune:check",
+        "//ttt:check",
         "//zed:check",
         "//tools/scope-parity:check",
     ]
@@ -51,6 +53,7 @@ monorepo_root = true
         "//vscode:gate",
         "//fresh:check",
         "//grammars:check",
+        "//ttt:check",
         "//zed:check",
         "//tools/scope-parity:gate",
     ]

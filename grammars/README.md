@@ -24,6 +24,8 @@
   `fresh/grammars/Docassemble.sublime-syntax`, bundle manifest, and detection/LSP
   plugin. Kakoune owns generated metadata-adapted TextMate copies under
   `kakoune/grammars/` and a [filetype/detection plugin using giallo.kak](../kakoune/README.md).
+  ttt owns generated single-registry TextMate copies under `ttt/syntaxes/` and a
+  [grammar-only plugin](../ttt/README.md).
   Installed editors do not need this shared directory or build tools.
 
 ## Edit and regenerate
@@ -33,10 +35,12 @@ After changing shared sources or the converter, run from the repository root:
 ```bash
 mise run //vscode:grammar:sync
 mise run //kakoune:grammar:sync
+mise run //ttt:grammar:sync
 uv run --no-project --with pyyaml python grammars/scripts/build_syntax.py
 mise run //grammars:check
 mise run //fresh:check
 mise run //kakoune:check
+mise run //ttt:check
 mise run //vscode:check
 mise run //tools/scope-parity:test
 ```
@@ -50,9 +54,9 @@ not the source of truth. Do not manually update the header during regeneration.
 ## Validation boundaries
 
 `mise run check` (GUI-free) runs shared conversion tests, **unmodified shipped TextMate**
-fixture assertions, both existing editor checks, input validation, offset/exception-accounting tests, and formatting. The shared
-fast checks require no Rust toolchain or editor binaries; optional Kakoune checks
-skip loudly without their tools.
+fixture assertions, each editor's packaging checks, input validation, offset/exception-accounting tests, and formatting. The shared
+fast checks require no Rust toolchain or editor binaries; optional Kakoune and
+ttt checks skip loudly without their editor binary.
 VS Code builds fail on stale copies; Fresh checks compare regenerated output
 byte-for-byte without overwriting it. A packaging test checks all six registered
 grammars and the three injection targets. Kakoune's packaging tests enforce

@@ -1,0 +1,22 @@
+{
+  "name": "ttt-lang-docassemble",
+  "displayName": "Docassemble YAML",
+  "description": "Docassemble YAML syntax highlighting: YAML with embedded Python, JavaScript, Mako, and Jinja",
+  "version": "0.1.0",
+  "author": "Jack Adamson",
+  "grammars": [
+    {
+      "path": "syntaxes/docassemble.tmLanguage.json",
+      "language": "Docassemble",
+      "fileTypes": ["yml", "yaml"]
+    },
+    {
+      "path": "syntaxes/mako.tmLanguage.json",
+      "language": "mako"
+    },
+    {
+      "path": "syntaxes/jinja.tmLanguage.json",
+      "language": "jinja"
+    }
+  ]
+}

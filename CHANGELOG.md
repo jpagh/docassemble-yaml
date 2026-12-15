@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [TTT] Docassemble syntax highlighting for the ttt editor in `ttt/`: a grammar-only plugin and generated TextMate packaging copies of the shared YAML, Mako, and Jinja grammars, with the Python/Mako/Jinja injection rules merged into the docassemble root grammar (`ttt/scripts/build_grammar.py`). The plugin claims `.yml`/`.yaml` globally because ttt grammar entries match by extension rather than directory glob; `ttt/README.md` documents installation, `editor.grammars`/`lsp.servers` wiring, and the tradeoff. `//ttt:check` validates the generator, manifest, and an optional real-ttt highlighting smoke check, and joins `mise run check` and `mise run gate`.
+
 ## [26.12.0] - 2026-12-06
 
 ### Added

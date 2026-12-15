@@ -1,0 +1,36 @@
+[tools]
+    "pipx:ruff" = "latest"
+    uv          = "latest"
+
+[tasks.format]
+    description = "Format the ttt grammar generator and tests"
+    run         = "ruff format scripts tests"
+
+[tasks."format:check"]
+    description = "Check ttt tooling formatting (and TOML)"
+    depends     = ["//:format:toml:check"]
+    run         = "ruff format --check scripts tests"
+
+[tasks.lint]
+    description = "Lint the ttt tooling and validate the plugin manifest"
+    depends     = ["//:lint:toml"]
+    run         = [
+        "ruff check scripts tests",
+        "uv run --no-project python -m unittest discover -s tests -v",
+    ]
+
+[tasks."grammar:sync"]
+    description = "Package shared TextMate grammars for ttt"
+    run         = "uv run --no-project python scripts/build_grammar.py"
+
+[tasks."grammar:check"]
+    description = "Fail if the committed ttt grammars are stale"
+    run         = "uv run --no-project python scripts/build_grammar.py --check"
+
+[tasks.test]
+    description = "Check highlighting in real ttt (loud skip without ttt)"
+    run         = "uv run --no-project python scripts/check_highlighting.py"
+
+[tasks.check]
+    description = "Format-check, lint, and validate the ttt grammar plugin"
+    depends     = ["format:check", "lint", "grammar:check", "test"]

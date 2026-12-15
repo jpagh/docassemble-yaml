@@ -80,7 +80,9 @@ unmodified shipped TextMate fixture assertions (`//grammars:check`), Fresh
 manifest/generated-artifact checks, VS Code build/packaging-copy checks, and
 Kakoune's metadata-only packaging and shared detection tests, optional real-plugin
 lifecycle tests (Kakoune only), plus a giallo.kak editor smoke check (loud
-successful skips when editor tools are absent). Kakoune now supports automatic
+successful skips when editor tools are absent). ttt's merged-injection grammar
+packaging, plugin manifest, staleness check, and real-ttt highlighting smoke
+check (loud successful skip when ttt is absent) also run there. Kakoune now supports automatic
 package-path detection and explicit activation with buffer-local editing
 settings, plus optional kakoune-lsp v22 stdio checks for package roots,
 saved/unsaved diagnostics, completion/hover responses and missing-server
