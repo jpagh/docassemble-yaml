@@ -18,7 +18,14 @@
 
 [tasks.rebuild]
     description = "Rebuild the Zed dev extension Wasm artifact (written to zed/extension.wasm)"
-    run         = "cargo build --release --target wasm32-wasip2 && cp target/wasm32-wasip2/release/zed_docassemble.wasm extension.wasm"
+    run         = '''
+set -e
+if command -v rustup >/dev/null 2>&1 && ! rustup target list --installed | grep -qx wasm32-wasip2; then
+    rustup target add wasm32-wasip2
+fi
+cargo build --release --target wasm32-wasip2
+cp target/wasm32-wasip2/release/zed_docassemble.wasm extension.wasm
+'''
 
 [tasks.check]
     description = "Validate the Zed extension"

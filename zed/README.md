@@ -164,11 +164,11 @@ changing the extension:
 mise run //zed:rebuild
 ```
 
-This builds `wasm32-wasip2` in release mode and copies the result to
-`extension.wasm`, which Zed's dev extension loads after a window reload or
-reconnect. It does not rebuild the Tree-sitter grammars; use **Rebuild dev
-extension** from `zed: extensions` when grammar revisions in `extension.toml`
-change.
+This installs the `wasm32-wasip2` rustup target if it is missing, builds in
+release mode and copies the result to `extension.wasm`, which Zed's dev
+extension loads after a window reload or reconnect. It does not rebuild the
+Tree-sitter grammars; use **Rebuild dev extension** from `zed: extensions` when
+grammar revisions in `extension.toml` change.
 
 ### Troubleshooting
 
