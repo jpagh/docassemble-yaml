@@ -16,6 +16,10 @@
     description = "Validate Zed extension manifest, tree-sitter queries, shared detection cases, and Rust/Wasm build"
     run         = "uv run --no-project --with 'tree-sitter<0.26' --with tree-sitter-yaml python scripts/check_extension.py"
 
+[tasks.rebuild]
+    description = "Rebuild the Zed dev extension Wasm artifact (written to zed/extension.wasm)"
+    run         = "cargo build --release --target wasm32-wasip2 && cp target/wasm32-wasip2/release/zed_docassemble.wasm extension.wasm"
+
 [tasks.check]
     description = "Validate the Zed extension"
     depends     = ["format:check", "lint", "test"]

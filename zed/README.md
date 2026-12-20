@@ -157,6 +157,19 @@ This checks:
   `cargo build --target wasm32-wasip2` (skipped loudly if `cargo` or
   `wasm32-wasip2` is not installed)
 
+To rebuild the dev extension Wasm artifact (`zed/extension.wasm`) after
+changing the extension:
+
+```bash
+mise run //zed:rebuild
+```
+
+This builds `wasm32-wasip2` in release mode and copies the result to
+`extension.wasm`, which Zed's dev extension loads after a window reload or
+reconnect. It does not rebuild the Tree-sitter grammars; use **Rebuild dev
+extension** from `zed: extensions` when grammar revisions in `extension.toml`
+change.
+
 ### Troubleshooting
 
 - **Extension logs**: run `zed: open log` from the Command Palette or launch
