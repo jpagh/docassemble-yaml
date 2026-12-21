@@ -68,11 +68,12 @@ monorepo_root = true
     run         = "MISE_SKIP_PRE_COMMIT=1 bump-my-version bump patch && git push --follow-tags"
 
 [tasks.publish]
-    description = "Full release: gate, bump patch, package VSIX, publish to marketplace"
+    description = "Full release: gate, bump patch, package VSIX, publish to marketplace and Open VSX"
     run         = [
         { task = "gate" },
         { task = "bump" },
         { task = "//vscode:publish" },
+        { task = "//vscode:publish:openvsx" },
     ]
 
 [tasks."release:github"]
@@ -80,7 +81,7 @@ monorepo_root = true
     run         = "scripts/github-release.sh"
 
 [tasks.release]
-    description = "Full release: gate, bump patch, publish VSIX, then create the GitHub Release (which triggers PyPI publishing)"
+    description = "Full release: gate, bump patch, publish VSIX to marketplace and Open VSX, then create the GitHub Release (which triggers PyPI publishing)"
     run         = [
         { task = "publish" },
         { task = "release:github" },

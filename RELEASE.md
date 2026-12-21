@@ -8,17 +8,18 @@ Release contract for `docassemble-yaml` (LSP + VS Code extension). Internal-faci
 mise run //vscode:test       # extension tests (mock server)
 DOCASSEMBLE_LSP_ENABLE_REAL_TEST=1 mise run //vscode:test:real-lsp  # full real-server extension tests
 
-mise run release             # gate, bump, publish VSIX, create the GitHub Release
+mise run release             # gate, bump, publish VSIX to marketplace + Open VSX, create the GitHub Release
 ```
 
 `mise run release` runs, in order:
 
 1. `gate` — the full pre-release check.
 2. `bump` — bumps `lsp/pyproject.toml`, `vscode/package.json`, `CHANGELOG.md`, and `VERSION`, commits, and pushes the `v{new_version}` tag.
-3. `//vscode:publish` — packages and publishes the VSIX.
-4. `release:github` — creates the GitHub Release whose body is the new `CHANGELOG.md` section followed by GitHub's auto-generated notes. Publishing that release triggers the PyPI workflow (below).
+3. `//vscode:publish` — packages and publishes the VSIX to the VS Code Marketplace.
+4. `//vscode:publish:openvsx` — publishes the same VSIX to Open VSX.
+5. `release:github` — creates the GitHub Release whose body is the new `CHANGELOG.md` section followed by GitHub's auto-generated notes. Publishing that release triggers the PyPI workflow (below).
 
-The steps are separate tasks, so a failure after the bump does not force another version: retry with `mise run release:github` (or `mise run //vscode:publish`) directly. `mise run publish` is the same as `release` without the GitHub Release step (so it does not publish to PyPI).
+The steps are separate tasks, so a failure after the bump does not force another version: retry with `mise run release:github` (or `mise run //vscode:publish` / `mise run //vscode:publish:openvsx`) directly. `mise run publish` is the same as `release` without the GitHub Release step (so it does not publish to PyPI).
 
 To inspect the release notes without touching GitHub:
 
@@ -54,6 +55,32 @@ One-time setup:
 - GitHub → repository Settings → Environments → create `pypi` (optionally add
   required reviewers). The name must match the workflow's `environment` and the
   PyPI publisher.
+
+## Open VSX Publishing
+
+The same VSIX is published to [Open VSX](https://open-vsx.org/) by
+`//vscode:publish:openvsx`, using the mise-managed `ovsx` CLI.
+
+One-time setup:
+
+- Create an Open VSX personal access token at
+  <https://open-vsx.org/user-settings/tokens>.
+- Ensure the `jackadamson` namespace (the `publisher` field in
+  `vscode/package.json`) exists and is claimed by your Open VSX account.
+- Export the token as `OVSX_PAT` in the environment that runs `mise run release`
+  (`ovsx` reads it automatically; the task fails fast if it is unset).
+
+  Recommended: create an untracked `.env` at the repo root containing
+  `OVSX_PAT=<token>` (mise loads it automatically for tasks and redacts it from
+  output; `chmod 600 .env`). A repo-root `mise.local.toml` with
+  `[env] OVSX_PAT = "..."` also works. Both files are git-ignored; don't put the
+  token in a tracked `.mise.toml` or the chezmoi-managed global config.
+
+Retry just the Open VSX publish without bumping again:
+
+```bash
+mise run //vscode:publish:openvsx
+```
 
 ## Pre-release Gate
 

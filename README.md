@@ -48,6 +48,7 @@ Editor setup is covered in [`lsp/README.md`](lsp/README.md),
 | `node` | vscode | Node runtime (aube auto-switches) |
 | `typescript` / `esbuild` | vscode | TS compile + bundler (mise-managed) |
 | `oxlint` / `oxfmt` | vscode | TS/JS linter and formatter (`mise run //vscode:lint`/`mise run //vscode:format`) |
+| `ovsx` | vscode | Publishes the extension to Open VSX (`mise run //vscode:publish:openvsx`) |
 
 ## Quick start
 
