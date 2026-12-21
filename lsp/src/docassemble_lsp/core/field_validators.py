@@ -497,9 +497,13 @@ class FieldConditionValidator:
         present_non_js = _NON_JS_VISIBILITY & present_keys
         present_js = _JS_VISIBILITY & present_keys
 
-        # JS + non-JS mixing is always an error (parse.py lines 4209-4212, 4265-4268)
+        # JS + client-side non-JS mixing is an error (parse.py).
+        # Server-side {code: ...} form sets showif_code independently of
+        # show_if_js and can be combined with any js * modifier.
         if present_non_js and present_js:
             for key in sorted(present_non_js):
+                if field_item[key] is None or _is_code_form(field_item[key]):
+                    continue
                 for other in sorted(present_js):
                     self.errors.append(
                         _validator_error(

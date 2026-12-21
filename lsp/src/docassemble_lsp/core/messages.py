@@ -1228,8 +1228,8 @@ MESSAGE_DEFINITIONS: dict[str, MessageDefinition] = {
     ),
     MessageCode.VISIBILITY_JS_NON_JS_MIX: MessageDefinition(
         code=MessageCode.VISIBILITY_JS_NON_JS_MIX,
-        summary="JavaScript and non-JavaScript visibility modifiers cannot be mixed",
-        template='JavaScript and non-JavaScript visibility modifiers cannot be mixed (found "{key1}" and "{key2}").',
+        summary="JavaScript and client-side non-JavaScript visibility modifiers cannot be mixed",
+        template='JavaScript and client-side non-JavaScript visibility modifiers cannot be mixed (found "{key1}" and "{key2}"); only the server-side \'code\' form can be combined with JavaScript modifiers.',
     ),
     MessageCode.PYTHON_BOOL_TYPE: MessageDefinition(
         code=MessageCode.PYTHON_BOOL_TYPE,

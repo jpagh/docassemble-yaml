@@ -3731,6 +3731,47 @@ def test_non_js_and_js_mix_reports_error() -> None:
     assert e536.line == 5
 
 
+def test_non_js_variable_is_and_js_mix_reports_error() -> None:
+    diagnostics = analyze_text(
+        "question: Hi\nfields:\n  - label: Ex\n    field: x\n    show if:\n      variable: ready\n      is: True\n    js show if: val('ready') === true\n",
+        path="sample.yml",
+    )
+    e536 = next(diagnostic for diagnostic in diagnostics if diagnostic.code == "E536")
+    assert e536.line == 5
+
+
+def test_non_js_variable_is_code_and_js_mix_reports_error() -> None:
+    """Dict containing variable+is+code still sets show_if_var and conflicts with js *."""
+    diagnostics = analyze_text(
+        "question: Hi\nfields:\n  - label: Ex\n    field: x\n    show if:\n      variable: ready\n      is: True\n      code: some_cond\n    js show if: val('ready') === true\n",
+        path="sample.yml",
+    )
+    e536 = next(diagnostic for diagnostic in diagnostics if diagnostic.code == "E536")
+    assert e536.line == 5
+
+
+def test_non_js_code_form_and_js_mix_no_error() -> None:
+    """Pure {code: ...} form sets server-side showif_code and combines cleanly with js *."""
+    for non_js_key in ("show if", "hide if", "enable if", "disable if"):
+        for js_key in ("js show if", "js hide if", "js enable if", "js disable if"):
+            diagnostics = analyze_text(
+                f"question: Hi\nfields:\n  - Flag: ready\n    datatype: yesno\n  - label: Ex\n    field: x\n    {non_js_key}:\n      code: some_cond\n    {js_key}: val('ready') === true\n",
+                path="sample.yml",
+            )
+            codes = {diagnostic.code for diagnostic in diagnostics}
+            assert "E536" not in codes, (non_js_key, js_key)
+
+
+def test_non_js_unset_and_js_mix_no_error() -> None:
+    """No false E536 when non-JS visibility modifier value is None (not yet written)."""
+    diagnostics = analyze_text(
+        "question: Hi\nfields:\n  - label: Ex\n    field: x\n    show if:\n    js show if: val('ready') === true\n",
+        path="sample.yml",
+    )
+    codes = {diagnostic.code for diagnostic in diagnostics}
+    assert "E536" not in codes
+
+
 def test_js_show_if_and_js_enable_if_same_code_ness_reports_error() -> None:
     diagnostics = analyze_text(
         'question: Hi\nfields:\n  - label: Ex\n    field: x\n    js show if: val("ready")\n    js enable if: val("gone")\n',

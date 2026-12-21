@@ -884,8 +884,8 @@ def test_fields_item_non_conflicting_modifiers_are_not_filtered() -> None:
     assert "disable if" in labels
 
 
-def test_fields_item_filters_js_modifiers_when_non_js_present() -> None:
-    """JS visibility modifiers are always filtered when non-JS modifiers are present."""
+def test_fields_item_filters_js_modifiers_when_client_side_non_js_present() -> None:
+    """JS visibility modifiers are filtered when client-side non-JS modifiers are present."""
     source = "question: Hi\nfields:\n  - label: Ex\n    show if:\n      variable: ready\n      is: True\n    \n"
 
     labels = {item.label for item in get_completions(source, 6, 4)}
@@ -895,15 +895,53 @@ def test_fields_item_filters_js_modifiers_when_non_js_present() -> None:
     assert "js disable if" not in labels
 
 
-def test_fields_item_filters_non_js_modifiers_when_js_present() -> None:
-    """Non-JS visibility modifiers are always filtered when JS modifiers are present."""
-    source = "question: Hi\nfields:\n  - label: Ex\n    js show if: val('ready') == 'x'\n    \n"
+def test_fields_item_filters_js_modifiers_when_shorthand_non_js_present() -> None:
+    """JS visibility modifiers are filtered when string-shorthand non-JS modifiers are present."""
+    source = "question: Hi\nfields:\n  - label: Ex\n    show if: ready\n    \n"
+
+    labels = {item.label for item in get_completions(source, 4, 4)}
+    assert "js show if" not in labels
+    assert "js hide if" not in labels
+    assert "js enable if" not in labels
+    assert "js disable if" not in labels
+
+
+def test_fields_item_allows_js_modifiers_when_code_form_non_js_present() -> None:
+    """JS visibility modifiers remain available when non-JS modifier uses server-side code form."""
+    source = "question: Hi\nfields:\n  - label: Ex\n    show if:\n      code: some_cond\n    \n"
 
     labels = {item.label for item in get_completions(source, 5, 4)}
-    assert "show if" not in labels
-    assert "hide if" not in labels
-    assert "enable if" not in labels
-    assert "disable if" not in labels
+    assert "js show if" in labels
+    assert "js hide if" in labels
+    assert "js enable if" in labels
+    assert "js disable if" in labels
+
+
+def test_fields_item_allows_js_modifiers_when_flow_code_form_non_js_present() -> None:
+    """JS visibility modifiers remain available when non-JS modifier uses inline flow {code: ...}."""
+    source = (
+        "question: Hi\nfields:\n  - label: Ex\n    show if: { code: some_cond }\n    \n"
+    )
+
+    labels = {item.label for item in get_completions(source, 4, 4)}
+    assert "js show if" in labels
+    assert "js hide if" in labels
+    assert "js enable if" in labels
+    assert "js disable if" in labels
+
+
+def test_fields_item_allows_non_js_modifiers_when_js_present() -> None:
+    """Non-JS visibility modifiers stay available when JS modifiers are present (for code: form)."""
+    source = "question: Hi\nfields:\n  - label: Ex\n    js show if: val('ready') == 'x'\n    \n"
+
+    labels = {item.label for item in get_completions(source, 4, 4)}
+    assert "show if" in labels
+    assert "hide if" in labels
+    assert "enable if" in labels
+    assert "disable if" in labels
+    assert "js hide if" not in labels
+    assert "js enable if" not in labels
+    assert "js disable if" not in labels
 
 
 # ---------------------------------------------------------------------------

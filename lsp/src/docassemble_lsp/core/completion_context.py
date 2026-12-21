@@ -76,22 +76,27 @@ _DATATYPE_REMAPPING: dict[str, str] = {
     "mlarea": "ml",
 }
 
-# Mutual visibility modifier conflicts (parser raises DASourceError)
-# Includes same-modifier-pair conflicts AND JS ↔ non-JS cross conflicts.
-# Same-group cross-modifier conflicts (e.g., show if + enable if) are NOT
-# included because they depend on code-ness, which is unknown at completion time.
+# Mutual visibility modifier conflicts (parser raises DASourceError).
+# Non-JS opposite pairs are mutually exclusive for the same syntax form
+# (same-group cross pairs like show if + enable if are omitted because code-ness
+# is unknown at completion time).
+# JS ↔ JS pairs always conflict because all JS modifiers share show_if_js.
+# JS ↔ non-JS conflicts are checked dynamically: a non-JS modifier in the
+# server-side {code: ...} form can be combined with any js * modifier, so
+# non-JS modifiers stay available when a js * modifier is present, and js *
+# modifiers are filtered only when an existing non-JS modifier is client-side.
 _JS_MODIFIERS = frozenset({"js show if", "js hide if", "js enable if", "js disable if"})
 _NON_JS_MODIFIERS = frozenset({"show if", "hide if", "enable if", "disable if"})
 
 _VISIBILITY_CONFLICTS: dict[str, frozenset[str]] = {
-    "show if": frozenset({"hide if"} | _JS_MODIFIERS),
-    "hide if": frozenset({"show if"} | _JS_MODIFIERS),
-    "enable if": frozenset({"disable if"} | _JS_MODIFIERS),
-    "disable if": frozenset({"enable if"} | _JS_MODIFIERS),
-    "js show if": frozenset({"js hide if"} | _NON_JS_MODIFIERS),
-    "js hide if": frozenset({"js show if"} | _NON_JS_MODIFIERS),
-    "js enable if": frozenset({"js disable if"} | _NON_JS_MODIFIERS),
-    "js disable if": frozenset({"js enable if"} | _NON_JS_MODIFIERS),
+    "show if": frozenset({"hide if"}),
+    "hide if": frozenset({"show if"}),
+    "enable if": frozenset({"disable if"}),
+    "disable if": frozenset({"enable if"}),
+    "js show if": _JS_MODIFIERS - {"js show if"},
+    "js hide if": _JS_MODIFIERS - {"js hide if"},
+    "js enable if": _JS_MODIFIERS - {"js enable if"},
+    "js disable if": _JS_MODIFIERS - {"js disable if"},
 }
 
 _VISIBILITY_MODIFIER_KEYS = frozenset(_VISIBILITY_CONFLICTS)
@@ -537,6 +542,93 @@ def _current_list_item_entries(source: str, line: int) -> dict[str, str | None]:
     return entries
 
 
+def _parse_flow_mapping_keys(raw: str) -> set[str] | None:
+    """Return string keys of an inline YAML flow mapping, or None if invalid."""
+    from ruamel.yaml import YAML, YAMLError
+
+    try:
+        parsed = YAML(typ="safe").load(raw)
+    except YAMLError:
+        return None
+    if isinstance(parsed, dict):
+        return {k for k in parsed if isinstance(k, str)}
+    return None
+
+
+def _has_client_side_non_js_visibility(source: str, line: int) -> bool:
+    """Return True if the current field item has a client-side non-JS visibility modifier.
+
+    Client-side forms are string shorthand (e.g. ``show if: ready``) or a
+    mapping containing keys other than purely ``code`` (e.g. ``variable``/``is``).
+    Pure ``{code: ...}`` forms are server-side (``showif_code``) and may be
+    combined with ``js *`` modifiers; unset values are treated as unknown.
+    """
+    lines = source.splitlines()
+    item_start = _enclosing_list_item_start(source, line)
+    if item_start is None:
+        return False
+
+    start_line, item_indent = item_start
+    item_key_indent = item_indent + 2
+    end_line = min(line, len(lines))
+
+    index = start_line
+    while index < end_line:
+        text = lines[index]
+        if re.fullmatch(r"\s*(#.*)?", text):
+            index += 1
+            continue
+
+        key: str | None = None
+        rest = ""
+        if index == start_line:
+            list_item_match = _LIST_ITEM_KEY_RE.match(text)
+            if list_item_match is not None:
+                key = list_item_match.group(2)
+                rest = list_item_match.group(3).strip()
+        elif _line_indent(text) == item_key_indent:
+            key_match = _KEY_RE.match(text)
+            if key_match is not None:
+                key = key_match.group(1)
+                rest = text[key_match.end() :].strip()
+
+        if key in _NON_JS_MODIFIERS:
+            if rest and not rest.startswith("#"):
+                if rest.startswith("{"):
+                    flow_keys = _parse_flow_mapping_keys(rest)
+                    if flow_keys and flow_keys != {"code"}:
+                        return True
+                else:
+                    return True
+            else:
+                child_keys: set[str] = set()
+                child_indent: int | None = None
+                scan = index + 1
+                while scan < end_line:
+                    child_text = lines[scan]
+                    if re.fullmatch(r"\s*(#.*)?", child_text):
+                        scan += 1
+                        continue
+                    indent = _line_indent(child_text)
+                    if indent <= item_key_indent:
+                        break
+                    if child_indent is None:
+                        child_indent = indent
+                    if indent == child_indent:
+                        child_match = _KEY_RE.match(child_text)
+                        if child_match is not None:
+                            child_keys.add(child_match.group(1))
+                    scan += 1
+                if child_keys and child_keys != {"code"}:
+                    return True
+                index = scan
+                continue
+
+        index += 1
+
+    return False
+
+
 def _nearest_mapping_anchor_line(source: str, line: int) -> int | None:
     lines = source.splitlines()
     if not lines or line <= 0:
@@ -755,6 +847,9 @@ def _filter_property_candidates(
     # known key name will also suppress field/label completions until corrected
     # — this is intentional.
     has_shorthand = bool(existing_keys - FIELD_ITEM_KNOWN_KEYS_LOWER)
+    has_client_side_non_js = bool(
+        existing_keys & _NON_JS_MODIFIERS
+    ) and _has_client_side_non_js_visibility(source, line)
     field_filtered: list[CompletionCandidate] = []
     for candidate in candidates:
         if candidate.label in existing_keys:
@@ -798,6 +893,8 @@ def _filter_property_candidates(
         if candidate.label in _VISIBILITY_MODIFIER_KEYS:
             conflicted = _VISIBILITY_CONFLICTS.get(candidate.label, frozenset())
             if existing_keys & conflicted:
+                continue
+            if candidate.label in _JS_MODIFIERS and has_client_side_non_js:
                 continue
 
         # --- Input-type-based restriction checks ---
