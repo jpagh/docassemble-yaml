@@ -8,17 +8,17 @@ Release contract for `docassemble-yaml` (LSP + VS Code extension). Internal-faci
 mise run //vscode:test       # extension tests (mock server)
 DOCASSEMBLE_LSP_ENABLE_REAL_TEST=1 mise run //vscode:test:real-lsp  # full real-server extension tests
 
-mise run deploy              # gate, bump, publish VSIX, create the GitHub Release
+mise run release             # gate, bump, publish VSIX, create the GitHub Release
 ```
 
-`mise run deploy` runs, in order:
+`mise run release` runs, in order:
 
 1. `gate` — the full pre-release check.
 2. `bump` — bumps `lsp/pyproject.toml`, `vscode/package.json`, `CHANGELOG.md`, and `VERSION`, commits, and pushes the `v{new_version}` tag.
 3. `//vscode:publish` — packages and publishes the VSIX.
 4. `release:github` — creates the GitHub Release whose body is the new `CHANGELOG.md` section followed by GitHub's auto-generated notes. Publishing that release triggers the PyPI workflow (below).
 
-The steps are separate tasks, so a failure after the bump does not force another version: retry with `mise run release:github` (or `mise run //vscode:publish`) directly. `mise run publish` is the same as `deploy` without the release step.
+The steps are separate tasks, so a failure after the bump does not force another version: retry with `mise run release:github` (or `mise run //vscode:publish`) directly. `mise run publish` is the same as `release` without the GitHub Release step (so it does not publish to PyPI).
 
 To inspect the release notes without touching GitHub:
 

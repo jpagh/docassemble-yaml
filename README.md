@@ -43,7 +43,7 @@ Editor setup is covered in [`lsp/README.md`](lsp/README.md),
 | `pyrefly` | lsp | Python type checker (`mise run //lsp:type`) |
 | `pytest` | lsp | Python test runner (`mise run //lsp:test`) |
 | `bump-my-version` | root | Unified version bump (`mise run bump`) |
-| `gh` | root | Creates the GitHub Release (`mise run deploy` / `mise run release:github`) |
+| `gh` | root | Creates the GitHub Release (`mise run release` / `mise run release:github`) |
 | `aube` | vscode | Node package manager (replaces npm); mise-managed |
 | `node` | vscode | Node runtime (aube auto-switches) |
 | `typescript` / `esbuild` | vscode | TS compile + bundler (mise-managed) |
@@ -54,7 +54,7 @@ Editor setup is covered in [`lsp/README.md`](lsp/README.md),
 ```bash
 mise run check   # lint, type, and test the whole monorepo
 mise run bump    # bump version (patch)
-mise run deploy  # full release (see RELEASE.md)
+mise run release  # full release (see RELEASE.md)
 ```
 
 ## Development
