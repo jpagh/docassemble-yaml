@@ -9,6 +9,10 @@
 - [ZED] `mise run //zed:rebuild` installs the `wasm32-wasip2` rustup target when missing, builds the extension with Cargo in release mode for `wasm32-wasip2` and writes `zed/extension.wasm` for Zed's dev extension, so extension changes can be rebuilt from the terminal without going through the extensions UI.
 - [TTT] Docassemble syntax highlighting for the ttt editor in `ttt/`: a grammar-only plugin and generated TextMate packaging copies of the shared YAML, Mako, and Jinja grammars, with the Python/Mako/Jinja injection rules merged into the docassemble root grammar (`ttt/scripts/build_grammar.py`). The plugin claims `.yml`/`.yaml` globally because ttt grammar entries match by extension rather than directory glob; `ttt/README.md` documents installation, `editor.grammars`/`lsp.servers` wiring, and the tradeoff. `//ttt:check` validates the generator, manifest, and an optional real-ttt highlighting smoke check, and joins `mise run check` and `mise run gate`.
 
+### Fixed
+
+- [LSP] JavaScript and non-JavaScript visibility modifiers are now only reported as conflicting (`E536`) when the non-JS modifier is client-side: a string shorthand (e.g. `show if: ready`) or a mapping with keys other than `code` (e.g. `variable`/`is`). A server-side `{code: ...}` form (block or inline flow mapping) and an unset modifier set `showif_code` independently of `show_if_js` and can be combined with any `js *` modifier. Completions follow the same split: `js *` modifiers are filtered only when a client-side non-JS modifier is present, while non-JS visibility modifiers remain available alongside `js *` so the `code:` form can be typed; `js *` pairs still conflict with each other. The `E536` message now says "client-side non-JavaScript" and mentions the `code` form.
+
 ## [26.12.0] - 2026-12-06
 
 ### Added
