@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [26.12.1] - 2026-12-21
+
 ### Added
 
 - [ZED] `mise run //zed:rebuild` installs the `wasm32-wasip2` rustup target when missing, builds the extension with Cargo in release mode for `wasm32-wasip2` and writes `zed/extension.wasm` for Zed's dev extension, so extension changes can be rebuilt from the terminal without going through the extensions UI.
