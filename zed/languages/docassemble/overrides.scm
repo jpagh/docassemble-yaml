@@ -1,6 +1,4 @@
-(comment) @comment.inclusive
+((comment) @comment.inclusive
+  (#match? @comment.inclusive "^\\s*\\{#"))
 
-[
-  (single_quote_scalar)
-  (double_quote_scalar)
-] @string
+(string_literal) @string

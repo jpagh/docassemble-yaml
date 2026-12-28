@@ -1,1 +1,2 @@
-(comment)+ @comment.around
+((comment) @comment.around
+  (#match? @comment.around "^\\s*\\{#"))

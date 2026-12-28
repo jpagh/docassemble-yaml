@@ -1,7 +1,6 @@
 ; Docassemble Mako highlighting for Zed (sbaldasty/tree-sitter-mako).
 ; Plain text outside template tags (`injected_html`) is intentionally left
-; uncaptured so the host Docassemble YAML highlight (@string or @property)
-; remains visible and nested Jinja injections can highlight {{ ... }} / {% ... %}.
+; uncaptured so host Docassemble YAML highlighting remains visible.
 
 (comment) @comment
 (doc) @comment

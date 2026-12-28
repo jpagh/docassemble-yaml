@@ -6,9 +6,13 @@ integration for [Docassemble](https://docassemble.org) interview YAML files.
 
 ## What's included
 
-- **Syntax highlighting** via Tree-sitter (`zed-industries/tree-sitter-yaml`,
-  `sbaldasty/tree-sitter-mako`, and `cathaysia/tree-sitter-jinja`) plus Zed's
-  built-in Python and JavaScript grammars:
+- **Syntax highlighting** via Tree-sitter (`cathaysia/tree-sitter-jinja` outer
+  layer injecting a combined `zed-industries/tree-sitter-yaml` layer, plus
+  `sbaldasty/tree-sitter-mako` and Zed's built-in Python and JavaScript
+  grammars):
+  - **Outer Jinja** (`{{ ... }}`, `{% ... %}`, `{# ... #}`), including
+    top-level `# use jinja` macros (`{% macro ... %}` / `{%- endmacro %}`),
+    standalone `{{ ... }}` macro calls, and mixed Mako + Jinja text blocks
   - **Embedded Python** in `code:` / `<modifier> code:` / `validation code:`,
     `if:`, `need:`, `show if:` / `hide if:` / `enable if:` / `disable if:`,
     and `on change:` block scalars
@@ -16,8 +20,6 @@ integration for [Docassemble](https://docassemble.org) interview YAML files.
     `js enable if:` / `js disable if:`
   - **Embedded Mako** (`${ ... }`, `<% ... %>`, `<%doc>...</%doc>`, `% if ...:`)
     with Python highlighting inside Mako expressions/blocks
-  - **Embedded Jinja** (`{{ ... }}`, `{% ... %}`, `{# ... #}`), including mixed
-    Mako + Jinja text blocks
   - Bracket matching, outline, comments, redactions, and Vim text objects
 - **Language server (`docassemble-lsp`)**: diagnostics, completions, hover,
   go-to-definition, find references, document/workspace symbols, document links,
@@ -151,6 +153,9 @@ This checks:
 - Tree-sitter query compilation and injection assertions against
   `grammars/fixtures/sample.yml`, `grammars/fixtures/regions.yml`, and edge
   cases
+- Local Jinja and Mako Tree-sitter query compilation and combined injection
+  checks when `zed/grammars/` checkouts and a C compiler (`cc`) are available
+  (skipped loudly otherwise)
 - Shared detection corpus (`fixtures/detection/paths.json`) via Rust's
   `globset` crate
 - `cargo fmt --check`, `cargo test`, `cargo clippy`, and
@@ -167,8 +172,9 @@ mise run //zed:rebuild
 This installs the `wasm32-wasip2` rustup target if it is missing, builds in
 release mode and copies the result to `extension.wasm`, which Zed's dev
 extension loads after a window reload or reconnect. It does not rebuild the
-Tree-sitter grammars; use **Rebuild dev extension** from `zed: extensions` when
-grammar revisions in `extension.toml` change.
+Tree-sitter grammars or refresh Zed's cached language list in
+`extensions/index.json`; use **Rebuild** from `zed: extensions` when grammar
+revisions in `extension.toml` or directories under `languages/` change.
 
 ### Troubleshooting
 
